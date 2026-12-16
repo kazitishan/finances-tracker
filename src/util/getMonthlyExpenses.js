@@ -1,5 +1,6 @@
 import { allRecurringInvestments, investedInMonth, investmentName } from "@/lib/recurringInvestments";
 import { itemName } from "@/lib/itemNames";
+import { loanPayments } from "@/lib/loans";
 
 // What a bill costs a month; yearly bills are spread over 12 months.
 function monthly(amount, billingCycle) {
@@ -19,12 +20,12 @@ async function getItems(category) {
     return res.json();
 }
 
-// What each subscription, loan, insurance policy, utility, recurring investment and card annual fee costs in the
+// What each subscription, loan (or loan group), insurance policy, utility, recurring investment and card annual fee costs in the
 // month of `date` (this month by default), as { id, name, amount } lists. Items that cost nothing that month, or
 // have no cost entered, are left out.
 export async function getMonthlyExpenses(date = new Date()) {
-    const [subscriptions, loans, insurance, utilities, investmentAccounts, creditCards] = await Promise.all(
-        ["subscriptions", "loans", "insurance", "utilities", "investment-accounts", "credit-cards"].map(getItems)
+    const [subscriptions, loans, loanGroups, insurance, utilities, investmentAccounts, creditCards] = await Promise.all(
+        ["subscriptions", "loans", "loan-groups", "insurance", "utilities", "investment-accounts", "credit-cards"].map(getItems)
     );
     const withCost = (items) => items.filter((item) => item.amount > 0);
     const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -35,10 +36,11 @@ export async function getMonthlyExpenses(date = new Date()) {
             name: itemName("subscriptions", subscription),
             amount: billedCost(subscription, month),
         }))),
-        loans: withCost(loans.map((loan) => ({
-            id: loan.id,
-            name: itemName("loans", loan),
-            amount: Number(loan.monthlyPayment) || 0,
+        // A loan group is one item: its payment replaces its loans' own.
+        loans: withCost(loanPayments(loans, loanGroups).map((payment) => ({
+            id: payment.id,
+            name: payment.name,
+            amount: Number(payment.monthlyPayment) || 0,
         }))),
         insurance: withCost(insurance.map((policy) => ({
             id: policy.id,

@@ -35,7 +35,7 @@ This document explains how Finances Tracker works: what runs where, how data is 
 A **local-only** personal finance organizer with **multiple profiles** (no passwords: anyone at the machine can switch between them). You run it on your own machine with `npm run dev` and open it at `http://localhost:3000`. It stores:
 
 - **Accounts:** bank accounts (with debit cards) and investment accounts (with recurring investments).
-- **Expenses:** credit cards, subscriptions, loans, insurance policies, utilities and other expenses.
+- **Expenses:** credit cards, subscriptions, loans (which can be grouped to share one monthly payment), insurance policies, utilities and other expenses.
 - **Logins:** usernames and passwords for each platform, deduplicated into a password manager.
 - **Budget:** income streams and extra monthly expenses.
 - **Credit score:** the user's FICO score, one entry per month, charted on the Credit Cards page.
@@ -167,7 +167,7 @@ Consequences:
     │   ├── ProfileProvider.jsx           Loads the signed-in profile; ProfileGate shows pages or the picker
     │   ├── ProfilePicker.jsx             Sign in to a profile or create one (shown at "/" while signed out)
     │   ├── LoginFields.jsx               Username/password inputs + saved-login picker
-    │   ├── LoanDisbursementFields.jsx    Editor for a loan's disbursements
+    │   ├── LoanDisbursementFields.jsx    Editor for a loan's disbursements (loan groups: modals/AddLoanGroupModal, info/LoanGroupInfo)
     │   ├── RecurringInvestmentFields.jsx Editor for an account's recurring investments
     │   ├── CreditScoreCard.jsx           FICO score chart, add form and history (Credit Cards page)
     │   ├── TaxInfoCard.jsx               Tax info form (Taxes page)
@@ -189,7 +189,7 @@ Consequences:
     │   ├── creditScores.js     Credit score shape, validation, FICO rating bands, month sorting
     │   ├── taxInfo.js          Tax info shape, options, validation, Tax Day
     │   ├── taxForms.js         predictTaxForms(): which forms in data/taxes.json the user will need
-    │   ├── loans.js            isFederalStudentLoan(), isSubsidized()
+    │   ├── loans.js            isFederalStudentLoan(), isSubsidized(), loan groups: groupLoans(), loanPayments()
     │   ├── itemNames.js        itemName(): what an item is called on every screen
     │   └── logos.js            builtInLogo(), utilityIcon(), imageOf()
     └── util/                   Client-side fetch helpers + pure lookups
@@ -259,6 +259,7 @@ Key properties:
   "credit cards": [],
   "subscriptions": [],
   "loans": [],
+  "loan groups": [],
   "investment accounts": [],
   "insurance": [],
   "utilities": [],
@@ -278,11 +279,12 @@ Key properties:
 | `credit-cards` | `credit cards` | `/expenses/credit-cards` |
 | `subscriptions` | `subscriptions` | `/expenses/subscriptions` |
 | `loans` | `loans` | `/expenses/loans` |
+| `loan-groups` | `loan groups` | shown on `/expenses/loans` |
 | `insurance` | `insurance` | `/expenses/insurance` |
 | `utilities` | `utilities` | `/expenses/utilities` |
 | `other-expenses` | `other expenses` | `/expenses/other` |
 
-Files created before utilities or other expenses existed have no key for them. That's fine: every store function reads a category with `info[key] || []`, and the key is written the first time a utility is added.
+Files created before utilities, other expenses or loan groups existed have no key for them. That's fine: every store function reads a category with `info[key] || []`, and the key is written the first time a utility is added.
 
 `passwords` and `user-info` are **not** categories. They have their own routes and aren't reachable through `/api/[category]`.
 
@@ -320,7 +322,7 @@ The **platform field** per category (`PLATFORM_FIELDS` in infoStore):
 | insurance | `provider` | `platforms.healthInsurance` if type is Health, else `platforms.insurance` |
 | utilities | `provider` | **none**: a plain text field. Utilities can't upload a picture; their `img` is their type's icon |
 
-Other expenses have no platform field, picture or login, so they aren't in `PLATFORM_FIELDS`, and none of the shared fields above except `id`, `name` and `link` apply. Nothing about them reaches the Password Manager.
+Other expenses and loan groups have no platform field, picture or login, so they aren't in `PLATFORM_FIELDS`, and of the shared fields above only `id` and `name` apply (plus `link` for other expenses, `notes` for loan groups). Nothing about them reaches the Password Manager.
 
 **Bank account** ([AddBankAccountModal.jsx](src/components/modals/AddBankAccountModal.jsx))
 
@@ -370,6 +372,7 @@ Other expenses have no platform field, picture or login, so they aren't in `PLAT
 | `amountLoaned`, `interestAmount`, `amountPaid`, `monthlyPayment` | decimal strings (dollars) |
 | `interestRate` | decimal string (percent) |
 | `paymentDay` | `"1"`–`"28"` |
+| `paymentMethod` | **bank account `id`** the payments come from (plain id, like a credit card's; see [§11](#11-cross-item-references)) or `""`. Loans saved before this field existed have none |
 | `disbursements` | array of `{ "id": "uuid (created in the browser)", "date": "YYYY-MM-DD", "amount": "5000" }`, any number of them. Either value can be `""`. Loans saved before this field existed have none. They don't change `amountLoaned` or amount remaining; the only calculation they feed is estimated interest, below |
 
 Amount remaining = `amountLoaned + interestAmount − amountPaid` (`amountRemaining()` in [LoanInfo.jsx](src/components/info/LoanInfo.jsx)); it's `null` if `amountLoaned` is empty.
@@ -385,6 +388,22 @@ interest     = max(0, dollar-days) × rate / 365
 ```
 
 Payments have no dates, so the `/ 2` treats `amountPaid` as coming off the balance evenly since interest started. It's `null` without an interest rate or at least one disbursement with both a date and an amount, and also for a subsidized loan with no `repaymentStart`. Disbursements dated in the future accrue nothing, and neither does a subsidized loan whose repayment starts in the future. Unsubsidized and every other loan accrue from the disbursement date. Capitalized interest isn't modeled.
+
+**Loan group** ([AddLoanGroupModal.jsx](src/components/modals/AddLoanGroupModal.jsx), documented in [loans.js](src/lib/loans.js)). Several loans paid off with **one monthly payment**, such as federal student loans billed together. Its own category (`loan-groups`), but it has no page: it's shown and edited on the Loans page.
+
+| Field | Values |
+|---|---|
+| `name` | optional; `itemName()` falls back to "Unnamed Group" |
+| `loans` | array of **loan ids**, in the Loans page's order. Membership lives here, not on the loan, so saving a group never rewrites its loans |
+| `monthlyPayment` | decimal string (dollars): the one payment that goes toward every loan in the group |
+| `paymentDay` | `"1"`–`"28"` |
+| `paymentMethod` | **bank account `id`** the payment comes from, or `""` |
+| `notes` | free text |
+
+- **A grouped loan's own `monthlyPayment`, `paymentDay` and `paymentMethod` are ignored** everywhere money is counted (Loans page Monthly Total, Home, Budgeting); the group's payment stands in for them. They stay stored, hidden in the loan's form, so taking the loan out of the group brings them back.
+- **A loan is in at most one group.** The form greys out loans already in another group. If a hand-edited file lists one twice, the first group counts (`groupLoans()`).
+- How the payment splits between the loans isn't modeled: amounts paid are still typed in per loan.
+- `loanPayments(loans, groups)` is what Home and Budgeting use: one `{ id, name, img, monthlyPayment, paymentDay }` per group that still has a loan (its `img` is its first loan's that has one), then one per loan in no group. A group whose loans were all deleted pays nothing.
 
 **Investment account** ([AddInvestmentAccountModal.jsx](src/components/modals/AddInvestmentAccountModal.jsx))
 
@@ -595,7 +614,7 @@ Internal helpers:
 | `infoPath()` | The signed-in profile's `info.json` |
 | `readInfo()` | Creates the file if missing; parses it; puts user-info first; adds `passwords` if missing; migrates old income streams and adds missing `img`s |
 | `writeInfo(info)` | `mkdir -p` the profile's folder, writes JSON with user-info first |
-| `imageFor(key, item)` / `withImage(key, item)` | Work out `img` (see [§10](#10-logos-built-in-platforms-and-other-uploads)), saving a `data:` URL via `saveUpload`. `withImage` leaves categories outside `PLATFORM_FIELDS` (other expenses) alone |
+| `imageFor(key, item)` / `withImage(key, item)` | Work out `img` (see [§10](#10-logos-built-in-platforms-and-other-uploads)), saving a `data:` URL via `saveUpload`. `withImage` leaves categories outside `PLATFORM_FIELDS` (other expenses, loan groups) alone |
 | `insertAfter(object, afterKey, key, value)` | Copy of `object` with `key` placed right after `afterKey`, so migrated items keep a readable key order |
 | `migrateImages(info)` | See [Migrations](#migrations-automatic-on-read) |
 | `loginOf(key, item)` | `{ platform: item[platformField], username: item.loginUsername, password: item.loginPassword }` |
@@ -799,11 +818,13 @@ Items point at each other **by id**, in three different formats:
 | From | Field | Format | Points to | Picked with |
 |---|---|---|---|---|
 | Credit card | `paymentMethod` | `<bank account id>` | the bank account that pays the card | `Dropdown type="bank-account"` |
+| Loan, Loan group | `paymentMethod` | `<bank account id>` | the bank account the payments come from (a grouped loan uses its group's) | `Dropdown type="bank-account"` |
 | Recurring investment | `bankAccount` | `<bank account id>` | the account it's funded from | `Dropdown type="bank-account"` |
 | Subscription, Insurance | `paymentMethod` | `credit:<card id>` or `debit:<bank account id>` | the card that's charged | `Dropdown type="payment-method"` |
+| Loan group | `loans` | array of `<loan id>` | the loans its payment covers | checkboxes in `AddLoanGroupModal` |
 
 - **Payment methods** ([getPaymentMethods.js](src/util/getPaymentMethods.js)) are credit cards **that have a `cardNumber`** plus bank accounts **that have a `cardNumber`** (their debit card), each with a "Credit" or "Debit" badge. `findPaymentAccount()` resolves the prefixed value back to the item and adds a `displayName` (its `itemName()`), which every Payment Method box shows.
-- **No referential integrity:** deleting a bank account or card leaves dangling ids behind. The UI just omits the payment-method box, filter value or "from …" text when the lookup fails.
+- **No referential integrity:** deleting a bank account or card leaves dangling ids behind. The UI just omits the payment-method box, filter value or "from …" text when the lookup fails. Deleting a loan likewise leaves its id in its group's `loans`; `groupLoans()` ignores it, and the group form drops it, so the group's next save cleans it up. Deleting a group just ungroups its loans.
 - The `bank-account` and `payment-method` dropdowns fetch their own data on mount, so each instance makes its own request.
 
 ---
@@ -962,7 +983,8 @@ Everything coming up, soonest first. It fetches every category with dates, plus 
 | Credit card with an `annualFee` above 0 and a `renewalMonth` | Annual fee | next `renewalMonth`/`renewalDay` | `annualFee` |
 | Subscription | Subscription payment | monthly: next `billingDay`; yearly: next `billingMonth`/`billingDay` | `cost` |
 | Bank account | Interest payment | next first or last day of the month (`interestPaymentDate`) | — |
-| Loan | Loan payment | next `paymentDay` | `monthlyPayment` |
+| Loan group (with at least one loan) | Loan payment, named after the group, with its first loan's picture | next group `paymentDay` | group `monthlyPayment` |
+| Loan in no group | Loan payment | next `paymentDay` | `monthlyPayment` |
 | Insurance | Insurance payment | same as subscription, using `premium` | `premium` |
 | Utility | Utility payment | same as subscription | `cost` |
 | Recurring investment | Recurring investment | `nextInvestmentDate()` | `amount` |
@@ -1014,8 +1036,14 @@ It uses the standard `PageHeader` (title, "N total", search over name and kind, 
 
 ### Loans: `/expenses/loans`
 
-- Stats: **Monthly Total** (sum of `monthlyPayment`), **Yearly Total** (× 12), **Total Debt** (sum of amount remaining).
-- Filters: Provider, Type. Search: name, provider, type label.
+- Also loads loan groups, and bank accounts (for the payment method).
+- Stats: **Monthly Total** (sum of `monthlyPayment` over `loanPayments()`: each group's payment once, plus each ungrouped loan's), **Yearly Total** (× 12), **Total Debt** (sum of amount remaining). The count is loans only.
+- Filters: Provider, Type, Payment Method (bank account name; a grouped loan counts under its group's account, `paymentMethodName`). Search: name, provider, type label, and the name of the loan's group.
+- **Groups come first**, in stored order: each group's card ([LoanGroupInfo](src/components/info/LoanGroupInfo.jsx)), then its loans' cards indented under it with a left rule. Ungrouped loans follow. A group shows with whichever of its loans pass the search and filters; a group with no loans shows only while no filter is on and the search (if any) matches its name. The empty state shows only when there are no loans and no groups.
+- Group card: a "Group" chip, the first loan's picture, subtitle "N loans · *providers*", key stat **Amount Remaining** summed over its loans that have an `amountLoaned` (one line per loan in the expanded box), then Monthly Payment, Payments Due, Estimated Interest (the sum of its loans' estimates), the Payment Method box and notes. Its totals always cover all of its loans, even when the search hides some of their cards.
+- **New Group** (a secondary button left of Rearrange, via `PageHeader`'s `actions`, shown once there's a loan or group) opens [AddLoanGroupModal](src/components/modals/AddLoanGroupModal.jsx): Name, a checklist of every loan (logo, name and amount left; loans in another group are disabled and say "In *group*"), Monthly Payment (with a hint of what the ticked loans' own payments add up to), Payment Method (`Dropdown type="bank-account"`), Payment Day, Notes. The group card's pencil edits it; its Delete only ungroups the loans. Rearrange still orders loans only.
+- An ungrouped loan's card shows a **Payment Method** box (`LoanPaymentMethod` in [LoanInfo.jsx](src/components/info/LoanInfo.jsx), which the group card uses too) after Payments Due; its form has a Payment Method dropdown between Monthly Payment and Payment Day.
+- A grouped loan's card shows **Paid With** "*group* · $X / mo" in place of its Monthly Payment, Payments Due and Payment Method, and its form shows the same in place of those three fields.
 - Card: key stat "Amount Remaining"; type chip (shows `otherType` for Other), plus a Subsidized/Unsubsidized chip for federal student loans that have one set. When expanded, the green box shows how the amount adds up: Amount Loaned, Interest Amount (with a `+` before its number), Amount Paid (with a `−` before its number), a total line, then Amount Remaining. With no `amountLoaned` there's no box, so Interest Amount and Amount Paid are plain detail rows instead. Below that, a **Disbursements** section listing each date and amount, oldest first, skipping rows left blank.
 - An **Estimated Interest** row sits under Interest Rate ("$1,234.56 so far"), hidden when it can't be worked out (including a subsidized loan with no repayment start date) (see [§6](#6-data-storage-profiles-and-infojson)).
 - The form shows a **Subsidized or Unsubsidized** select under Provider only when the type is Student Loans and the provider is Federal Student Aid. Changing either away clears it. Choosing Subsidized adds a **Repayment Start Date** picker beneath it, and the card shows it as a "Repayment Starts" row.
@@ -1194,7 +1222,8 @@ Paydays are **not** moved for weekends or holidays: a stream set to the 15th pay
 | Subscription, monthly | `cost` |
 | Subscription, yearly | full `cost`, **only in its renewal month** (otherwise 0) |
 | Utility | same as subscription (`billedCost` handles both) |
-| Loan | `monthlyPayment` |
+| Loan in no group | `monthlyPayment` |
+| Loan group | the group's `monthlyPayment`, as one item named after the group (its loans' own payments aren't counted) |
 | Insurance, monthly | `premium` |
 | Insurance, yearly | `premium / 12`, **spread across every month** |
 | Recurring investment | `investedInMonth` (actual run days this month) |
@@ -1225,7 +1254,7 @@ Placeholders are generated from the type: "Select a bank", "Search loan provider
 
 ### Info cards: [src/components/info/](src/components/info/)
 
-`BankAccountInfo`, `CreditCardInfo`, `SubscriptionInfo`, `LoanInfo`, `InvestmentAccountInfo` and `InsuranceInfo` each map an item onto `InfoCard`. Shared rows:
+`BankAccountInfo`, `CreditCardInfo`, `SubscriptionInfo`, `LoanInfo`, `LoanGroupInfo`, `InvestmentAccountInfo` and `InsuranceInfo` each map an item onto `InfoCard`. Shared rows:
 
 | Component | Behavior |
 |---|---|
@@ -1240,7 +1269,7 @@ Placeholders are generated from the type: "Select a bank", "Search loan provider
 |---|---|
 | `InfoCard` | Logo tile, title, subtitle (or "—"), chips (strings, or `{label, tone:"danger"}`), optional key `stat` `{label, value, caption, lines}` shown in the header and again in the expanded body, where optional `lines` (`[{label, value}]`, the figures that add up to it) sit above it with a total line between, **Open** link (`target=_blank`, `noopener`), Edit pencil, chevron. Clicking the header toggles it. The collapsed body is `inert`. If no detail rows render, CSS shows "No other details" |
 | `Modal` | Backdrop + panel; X, backdrop click and **Escape** close it. Without `onClose` there's no X and neither backdrop nor Escape closes it (used by `NamePromptModal`). A module-level **stack** makes Escape close only the innermost modal. Locks body scroll while open |
-| `PageHeader` | Title, "N total", non-empty stats, optional `description`, Rearrange + Add buttons (each only when its handler is passed), search + filter row (only when count > 0; `searchPlaceholder` defaults to "Search *title*...") |
+| `PageHeader` | Title, "N total", non-empty stats, optional `description`, optional `actions` (extra buttons placed before the rest, e.g. Loans' New Group), Rearrange + Add buttons (each only when its handler is passed), search + filter row (only when count > 0; `searchPlaceholder` defaults to "Search *title*...") |
 | `FormActions` | Form footer: Delete (when `isEditing` and `onDelete` is passed) + primary "Add" / "Save Changes"; optional `disabled` and a `hint` under them |
 | `AffixInput` | A `.field` input with `prefix` (e.g. `$`) or `suffix` (e.g. `%`) drawn inside it; other props go to the `<input>`, `className` to the wrapper |
 | `NotesField` | The Notes textarea `form-section` at the bottom of a form |
@@ -1256,7 +1285,7 @@ Placeholders are generated from the type: "Select a bank", "Search loan provider
 
 | Modal | Notes |
 |---|---|
-| `Add*Modal` (6) | One per category; see [§6](#6-data-storage-profiles-and-infojson) for fields. Validation is **soft**: card number ≠ 16 digits, CVC ≠ 3 or PIN ≠ 4 shows an error after blur but **doesn't block saving** |
+| `Add*Modal` | One per category (`AddLoanGroupModal` included); see [§6](#6-data-storage-profiles-and-infojson) for fields. Validation is **soft**: card number ≠ 16 digits, CVC ≠ 3 or PIN ≠ 4 shows an error after blur but **doesn't block saving** |
 | `AddIncomeStreamModal` | Opened from Budgeting. Unlike the category modals, validation is **hard** (Save stays disabled until there's a name and an amount, because the budget needs them), and saving goes through the page's `onSave` / `onDelete` |
 | `RearrangeModal` | See [§13](#13-anatomy-of-a-category-page) |
 | `EditLoginModal` | Password Manager edit/delete; "Changes also apply to …" |
@@ -1325,10 +1354,10 @@ Things that surprise people, collected in one place. Some are deliberate trade-o
 
 **Hidden stale fields**
 - Switching a bank account from Checking to Savings **hides** the debit fields but doesn't clear them. If `cardNumber` stays filled, the account still appears as a **payment method**.
-- Switching insurance type keeps the old type's fields (hidden). Switching billing from yearly to monthly keeps `billingMonth`. Clearing a credit card's `annualFee` keeps `renewalMonth` and `renewalDay`, which is why Home, Budgeting and the card all check for a fee first. Changing an income stream's frequency keeps the old schedule fields, changing its payment type keeps `bankAccount`, and switching between a fixed paycheck and an estimate keeps the other amount, which is why anything reading `paycheckAmount` checks `isEstimated` first.
+- Switching insurance type keeps the old type's fields (hidden). Switching billing from yearly to monthly keeps `billingMonth`. Clearing a credit card's `annualFee` keeps `renewalMonth` and `renewalDay`, which is why Home, Budgeting and the card all check for a fee first. Putting a loan in a group hides its own `monthlyPayment`, `paymentDay` and `paymentMethod` without clearing them. Changing an income stream's frequency keeps the old schedule fields, changing its payment type keeps `bankAccount`, and switching between a fixed paycheck and an estimate keeps the other amount, which is why anything reading `paycheckAmount` checks `isEstimated` first.
 
 **Inconsistent conventions**
-- Credit card `paymentMethod` is a **bare bank account id**, while subscription and insurance `paymentMethod` is **`credit:`/`debit:`-prefixed**. They're different dropdown types under the same field name.
+- Credit card and loan (and loan group) `paymentMethod` is a **bare bank account id**, while subscription and insurance `paymentMethod` is **`credit:`/`debit:`-prefixed**. They're different dropdown types under the same field name.
 - Budgeting counts **yearly subscriptions and utilities in full in their billing month**, but **spreads yearly insurance premiums evenly (÷ 12)**.
 - Monthly recurring investments on a weekend move to the following Monday, while paydays never move.
 - Saved logins for utilities show the utility's **type icon** in the Password Manager, because the login takes its picture from an item's `img`.

@@ -1,11 +1,12 @@
 "use client";
 
 import { typeLabel } from "@/components/dropdowns/TypeDropdown";
-import { daysUntil, formatCurrency, ordinal } from "@/lib/formUtils";
+import { daysUntil, formatCurrency, maskLast4, ordinal } from "@/lib/formUtils";
 import InfoCard from "@/components/ui/InfoCard";
 import DetailRow from "@/components/ui/DetailRow";
 import DetailSection, { NotesSection } from "@/components/ui/DetailSection";
 import LoginDetailRow from "@/components/info/LoginDetailRow";
+import PaymentMethodCard from "@/components/info/PaymentMethodCard";
 import { parseDateString } from "@/lib/recurringInvestments";
 import { itemName } from "@/lib/itemNames";
 import { isFederalStudentLoan, isSubsidized } from "@/lib/loans";
@@ -47,6 +48,21 @@ export function estimatedInterest(loan) {
     return (Math.max(0, dollarDays) * rate) / 365;
 }
 
+// The "Payment Method" box for the bank account `paymentMethod` (a bank account id) names, if it still exists.
+// Also used by the loan group card.
+export function LoanPaymentMethod({ paymentMethod, bankAccounts }) {
+    const account = bankAccounts.find((account) => account.id === paymentMethod);
+    if (!account) return null;
+    return (
+        <PaymentMethodCard
+            image={account.img}
+            imageAlt={account.bank}
+            name={itemName("bank-accounts", account)}
+            detail={account.accountNumber ? maskLast4(account.accountNumber) : null}
+        />
+    );
+}
+
 function DisbursementsSection({ disbursements }) {
     // Rows left blank in the form aren't shown. The rest run oldest first, whatever order they were added in.
     const entered = disbursements
@@ -73,7 +89,9 @@ function DisbursementsSection({ disbursements }) {
     );
 }
 
-function LoanInfo({ loan, onEdit }) {
+// `group` is the loan group it's paid through, if any; then the group's payment stands in for the loan's own,
+// and the group's card shows its payment method. `bankAccounts` are the user's, to show the payment method.
+function LoanInfo({ loan, group, bankAccounts = [], onEdit }) {
     const typeName = typeLabel(loan.type, loan.otherType);
     const subsidyName = isFederalStudentLoan(loan) ? SUBSIDY_LABELS[loan.subsidy] : null;
     const formatAmount = (amount) => (amount ? formatCurrency(amount) : null);
@@ -113,9 +131,19 @@ function LoanInfo({ loan, onEdit }) {
             {/* With no amount loaned there's no key stat to show these in. */}
             {!remainingStat && <DetailRow label="Interest Amount" value={formatAmount(loan.interestAmount)} />}
             {!remainingStat && <DetailRow label="Amount Paid" value={formatAmount(loan.amountPaid)} />}
-            <DetailRow label="Monthly Payment" value={loan.monthlyPayment ? `${formatCurrency(loan.monthlyPayment)} / mo` : null} />
-            <DetailRow label="Payments Due" value={loan.paymentDay ? `${ordinal(Number(loan.paymentDay))} of every month` : null} />
+            {group ? (
+                <DetailRow
+                    label="Paid With"
+                    value={[itemName("loan-groups", group), group.monthlyPayment && `${formatCurrency(group.monthlyPayment)} / mo`].filter(Boolean).join(" · ")}
+                />
+            ) : (
+                <>
+                    <DetailRow label="Monthly Payment" value={loan.monthlyPayment ? `${formatCurrency(loan.monthlyPayment)} / mo` : null} />
+                    <DetailRow label="Payments Due" value={loan.paymentDay ? `${ordinal(Number(loan.paymentDay))} of every month` : null} />
+                </>
+            )}
 
+            {!group && <LoanPaymentMethod paymentMethod={loan.paymentMethod} bankAccounts={bankAccounts} />}
             <DisbursementsSection disbursements={loan.disbursements || []} />
             <NotesSection notes={loan.notes} />
         </InfoCard>

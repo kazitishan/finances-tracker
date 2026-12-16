@@ -37,6 +37,7 @@ const defaultInfo = {
   "credit cards": [],
   "subscriptions": [],
   "loans": [],
+  "loan groups": [],
   "investment accounts": [],
   "insurance": [],
   "utilities": [],

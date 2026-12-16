@@ -14,6 +14,7 @@ import { getUserInfo } from "@/util/getUserInfo";
 import { itemName } from "@/lib/itemNames";
 import { nextScoreReminder } from "@/lib/creditScores";
 import { nextTaxDay } from "@/lib/taxInfo";
+import { loanPayments as loanPaymentsOf } from "@/lib/loans";
 import { FileTextIcon, GaugeIcon } from "@/components/ui/icons";
 
 // Money coming in. Reminders aren't money at all. Every other type is money going out, which the filter calls Expenses.
@@ -25,7 +26,7 @@ function showGroup(payment) {
   return INCOMING_TYPES.includes(payment.type) ? "Payments" : "Expenses";
 }
 
-function buildPayments(cards, subscriptions, bankAccounts, loans, policies, investmentAccounts, utilities, userInfo) {
+function buildPayments(cards, subscriptions, bankAccounts, loans, loanGroups, policies, investmentAccounts, utilities, userInfo) {
   const paychecks = userInfo["income-streams"].map((stream) => ({
     id: `paycheck-${stream.id}`,
     kind: "Paycheck",
@@ -95,15 +96,16 @@ function buildPayments(cards, subscriptions, bankAccounts, loans, policies, inve
     date: nextInterestDate(account.interestPaymentDate),
   }));
 
-  const loanPayments = loans.map((loan) => ({
-    id: `loan-${loan.id}`,
+  // One row per loan group (its payment covers all of its loans), then one per loan in no group.
+  const loanPayments = loanPaymentsOf(loans, loanGroups).map((payment) => ({
+    id: `loan-${payment.id}`,
     kind: "Loan payment",
     type: "Loans",
     href: "/expenses/loans",
-    name: itemName("loans", loan),
-    image: loan.img,
-    amount: loan.monthlyPayment ? formatCurrency(loan.monthlyPayment) : null,
-    date: nextOccurrence(loan.paymentDay),
+    name: payment.name,
+    image: payment.img,
+    amount: payment.monthlyPayment ? formatCurrency(payment.monthlyPayment) : null,
+    date: nextOccurrence(payment.paymentDay),
   }));
 
   const insurancePayments = policies.map((policy) => ({
@@ -183,12 +185,13 @@ function Home() {
       fetch("/api/subscriptions").then((res) => res.json()),
       fetch("/api/bank-accounts").then((res) => res.json()),
       fetch("/api/loans").then((res) => res.json()),
+      fetch("/api/loan-groups").then((res) => res.json()),
       fetch("/api/insurance").then((res) => res.json()),
       fetch("/api/investment-accounts").then((res) => res.json()),
       fetch("/api/utilities").then((res) => res.json()),
       getUserInfo(),
-    ]).then(([cards, subscriptions, bankAccounts, loans, policies, investmentAccounts, utilities, userInfo]) => {
-      setPayments(buildPayments(cards, subscriptions, bankAccounts, loans, policies, investmentAccounts, utilities, userInfo));
+    ]).then(([cards, subscriptions, bankAccounts, loans, loanGroups, policies, investmentAccounts, utilities, userInfo]) => {
+      setPayments(buildPayments(cards, subscriptions, bankAccounts, loans, loanGroups, policies, investmentAccounts, utilities, userInfo));
       setLoaded(true);
     });
   }, []);

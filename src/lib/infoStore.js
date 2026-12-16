@@ -31,6 +31,7 @@ const DEFAULT_INFO = {
     "credit cards": [],
     subscriptions: [],
     loans: [],
+    "loan groups": [],
     "investment accounts": [],
     insurance: [],
     utilities: [],
@@ -43,6 +44,7 @@ const CATEGORY_KEYS = {
     "credit-cards": "credit cards",
     subscriptions: "subscriptions",
     loans: "loans",
+    "loan-groups": "loan groups",
     "investment-accounts": "investment accounts",
     insurance: "insurance",
     utilities: "utilities",
@@ -52,7 +54,7 @@ const CATEGORY_SLUGS = Object.fromEntries(Object.entries(CATEGORY_KEYS).map(([sl
 
 // The field that names each category's platform; saved logins are grouped by it, so a Chase
 // login entered on a bank account is offered again on a Chase credit card.
-// Other expenses have none: they have no login.
+// Other expenses and loan groups have none: they have no login.
 const PLATFORM_FIELDS = {
     "bank accounts": "bank",
     "credit cards": "bank",

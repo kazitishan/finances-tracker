@@ -2,8 +2,8 @@ import { ArrowUpDownIcon, PlusIcon } from "@/components/ui/icons";
 import SearchInput from "@/components/ui/SearchInput";
 import FilterMenu from "@/components/ui/FilterMenu";
 
-// The top of every page. Rearrange and Add show only when their handlers are passed; the search and filter row
-// shows once there's something to search.
+// The top of every page. Rearrange and Add show only when their handlers are passed, after any extra `actions`
+// (buttons a page adds, like Loans' New Group); the search and filter row shows once there's something to search.
 function PageHeader({
     title,
     count,
@@ -13,6 +13,7 @@ function PageHeader({
     onSearchChange,
     searchPlaceholder = `Search ${title.toLowerCase()}...`,
     filters,
+    actions,
     onRearrange,
     onAdd,
 }) {
@@ -36,8 +37,9 @@ function PageHeader({
                         </div>
                     )}
                 </div>
-                {(onRearrange || onAdd) && (
+                {(actions || onRearrange || onAdd) && (
                     <div className="flex gap-2">
+                        {actions}
                         {onRearrange && (
                             <button type="button" onClick={onRearrange} className="btn btn-secondary">
                                 <ArrowUpDownIcon size={14} />

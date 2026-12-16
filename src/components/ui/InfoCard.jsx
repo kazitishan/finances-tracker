@@ -91,8 +91,8 @@ function InfoCard({ image, imageAlt, title, subtitle, tags = [], stat, link, onE
                             <div className="key-stat-box">
                                 {stat.lines && (
                                     <div className="key-stat-lines">
-                                        {stat.lines.map((line) => (
-                                            <div key={line.label} className="key-stat-line">
+                                        {stat.lines.map((line, index) => (
+                                            <div key={index} className="key-stat-line">
                                                 <span>{line.label}</span>
                                                 <span className="tabular-nums">{line.value}</span>
                                             </div>

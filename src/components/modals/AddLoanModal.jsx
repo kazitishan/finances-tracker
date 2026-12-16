@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Dropdown from "@/components/dropdowns/Dropdown";
-import { dueDates, inputClasses, onlyDecimal } from "@/lib/formUtils";
+import { dueDates, formatCurrency, inputClasses, onlyDecimal, ordinal } from "@/lib/formUtils";
+import { itemName } from "@/lib/itemNames";
 import LoanDisbursementFields from "@/components/LoanDisbursementFields";
 import LoginFields from "@/components/LoginFields";
 import Modal from "@/components/ui/Modal";
@@ -28,12 +29,15 @@ const initialFormState = {
     interestAmount: "",
     amountPaid: "",
     monthlyPayment: "",
+    paymentMethod: "",
     paymentDay: "",
     disbursements: [],
     notes: "",
 };
 
-function AddLoanModal({ isOpen, onClose, itemId, initialData, onSaved, onDelete }) {
+// `group` is the loan group the loan is in, if any. Its payment covers the loan, so the loan's own Monthly Payment,
+// Payment Method and Payment Day are hidden (and kept, in case it leaves the group).
+function AddLoanModal({ isOpen, onClose, itemId, initialData, group, onSaved, onDelete }) {
     const [initialForm] = useState(() => (initialData ? { ...initialFormState, ...initialData } : initialFormState));
     const [form, setForm] = useState(initialForm);
     const { save, remove, requestClose, submitting, prompt } = useSaveItem({
@@ -173,31 +177,54 @@ function AddLoanModal({ isOpen, onClose, itemId, initialData, onSaved, onDelete 
                     />
                 </label>
 
-                <label className="flex flex-col gap-1">
-                    <span className="field-label">Monthly Payment</span>
-                    <AffixInput
-                        prefix="$"
-                        inputMode="decimal"
-                        value={form.monthlyPayment}
-                        onChange={(e) => updateField("monthlyPayment", onlyDecimal(e.target.value))}
-                    />
-                </label>
+                {group ? (
+                    <div className="flex flex-col gap-1">
+                        <span className="field-label">Monthly Payment</span>
+                        <span className="text-sm">
+                            Paid with <span className="font-medium">{itemName("loan-groups", group)}</span>
+                            {group.monthlyPayment && <> · {formatCurrency(group.monthlyPayment)} / mo</>}
+                            {group.paymentDay && <> on the {ordinal(Number(group.paymentDay))}</>}
+                        </span>
+                        <span className="field-hint">Edit the group to change its payment, payment method or day, or to take this loan out of it.</span>
+                    </div>
+                ) : (
+                    <>
+                        <label className="flex flex-col gap-1">
+                            <span className="field-label">Monthly Payment</span>
+                            <AffixInput
+                                prefix="$"
+                                inputMode="decimal"
+                                value={form.monthlyPayment}
+                                onChange={(e) => updateField("monthlyPayment", onlyDecimal(e.target.value))}
+                            />
+                        </label>
 
-                <label className="flex flex-col gap-1">
-                    <span className="field-label">Payment Day</span>
-                    <select
-                        className={inputClasses}
-                        value={form.paymentDay}
-                        onChange={(e) => updateField("paymentDay", e.target.value)}
-                    >
-                        <option value="">--</option>
-                        {dueDates.map((dueDate) => (
-                            <option key={dueDate.value} value={dueDate.value}>
-                                {dueDate.label.replace(" of every month", "")}
-                            </option>
-                        ))}
-                    </select>
-                </label>
+                        <div className="flex flex-col gap-1">
+                            <span className="field-label">Payment Method</span>
+                            <Dropdown
+                                type="bank-account"
+                                value={form.paymentMethod}
+                                onChange={(accountId) => updateField("paymentMethod", accountId)}
+                            />
+                        </div>
+
+                        <label className="flex flex-col gap-1">
+                            <span className="field-label">Payment Day</span>
+                            <select
+                                className={inputClasses}
+                                value={form.paymentDay}
+                                onChange={(e) => updateField("paymentDay", e.target.value)}
+                            >
+                                <option value="">--</option>
+                                {dueDates.map((dueDate) => (
+                                    <option key={dueDate.value} value={dueDate.value}>
+                                        {dueDate.label.replace(" of every month", "")}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                    </>
+                )}
 
                 <LoanDisbursementFields
                     disbursements={form.disbursements}
