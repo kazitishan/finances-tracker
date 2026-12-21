@@ -1,0 +1,240 @@
+{
+  "source": {
+    "title": "FIRE Flow Chart",
+    "version": "4.3",
+    "author": "u/happyasianpanda",
+    "community": "r/financialindependence",
+    "created": "2019-10-11",
+    "modified": "2023-10-02",
+    "figuresYear": 2023,
+    "image": "https://u.cubeupload.com/demonlesondledon/FinFlowChartv43Dark.png",
+    "notes": "A flow chart tailored to Americans in the r/financialindependence community, adapted and continued from the r/personalfinance flow chart. It's meant to be read in full before making any big decision: it points out avenues you might not know about and gives general guidance, not rules to follow."
+  },
+  "sections": [
+    {
+      "id": "budget",
+      "title": "Budget and Essentials",
+      "flow": [
+        { "type": "step", "title": "Create a budget", "detail": "Fundamental to a sound financial footing is knowing where your money is going. Budgeting helps you see your sources of income less your expenses." },
+        { "type": "step", "title": "Pay rent/mortgage", "detail": "Including renters or homeowners insurance, if required." },
+        { "type": "step", "title": "Buy food/groceries", "detail": "Depending on the severity of your utilities and needs, you may wish to prioritize utilities before this step." },
+        { "type": "step", "title": "Pay essential items", "detail": "Utilities, power, water, heat, toiletries, etc." },
+        { "type": "step", "title": "Pay income earning expenses", "detail": "Necessary transportation expenses, possibly internet/phone, anything required to continue earning income." },
+        { "type": "step", "title": "Pay health care", "detail": "Health insurance and health care expenses." },
+        { "type": "step", "title": "Make minimum payments on all debts and loans", "detail": "Student loans, credit cards, etc." }
+      ]
+    },
+    {
+      "id": "match-and-emergency-fund",
+      "title": "Employer Match and Emergency Fund",
+      "flow": [
+        { "type": "step", "title": "Build a small emergency fund", "detail": "Either $1,000 or one month's worth of expenses, whichever is greater. Use a high yield savings account (HYSA), i.e. any account with a high interest rate." },
+        { "type": "step", "title": "Evaluate your non-essentials and reduce your expenses if you can", "detail": "Otherwise, pay any non-essential bills in full (cable, internet, phone, etc.)." },
+        { "type": "step", "title": "Keep track of all your expenses", "detail": "This can help you understand where your expenses are going and where to cut expenses when applicable." },
+        { "type": "step", "title": "Consider making an investment policy statement (IPS)" },
+        {
+          "type": "decision",
+          "id": "employer-match",
+          "title": "Does your employer offer a retirement account with an employer match?",
+          "branches": [
+            { "label": "Yes", "flow": [
+              { "type": "step", "title": "Contribute the amount needed to get the full employer match", "detail": "But nothing above that amount, for now." }
+            ] },
+            { "label": "No", "flow": [] }
+          ]
+        },
+        { "type": "step", "title": "Pay all high interest debts and loans", "detail": "Double the prime interest rate and above." },
+        {
+          "type": "decision",
+          "title": "Do you have stable or unstable job prospects?",
+          "branches": [
+            { "label": "Stable", "flow": [
+              { "type": "step", "title": "Increase emergency funds to 3 months of living expenses", "detail": "Either use a HYSA that is FDIC insured, low-risk assets in a brokerage account, or a mixture of both." }
+            ] },
+            { "label": "Unstable", "flow": [
+              { "type": "step", "title": "Increase emergency funds to 6–12 months of living expenses", "detail": "Use a high yield savings account (HYSA) that is FDIC insured, or multiple rotating CDs of monthly expenses." }
+            ] }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "debt",
+      "title": "Debt Reduction",
+      "flow": [
+        {
+          "type": "decision",
+          "id": "moderate-debt",
+          "title": "Do you have any moderate interest debt?",
+          "detail": "i.e. remaining debt above the prime interest rate.",
+          "branches": [
+            { "label": "Yes", "flow": [
+              { "type": "step", "title": "See if you can reduce the high interest rates to a lower one" },
+              { "type": "step", "title": "Pay off the highest interest rate first, then the others in turn" }
+            ], "goTo": "moderate-debt", "goToLabel": "Then ask again" },
+            { "label": "No", "flow": [] }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hsa",
+      "title": "Health Savings Account",
+      "flow": [
+        {
+          "type": "decision",
+          "title": "Evaluate which kind of medical insurance suits your well-being and how often you need health-related visits",
+          "detail": "In the USA there are 4 major kinds of insurance plan: PPOs, POSs, HMOs and EPOs. They all have different premiums, deductibles and copayments.\nIf you are younger than 26 and eligible to stay on your parent's health insurance, evaluate whether that is preferable for your situation.",
+          "branches": [
+            { "label": "HSA-eligible plans", "flow": [
+              {
+                "type": "decision",
+                "title": "Do you have an HSA-qualified high-deductible health plan (HDHP), and so are eligible for an investable HSA?",
+                "detail": "If your employer also matches or contributes to this account and you are a relatively healthy individual, an HDHP is generally recommended.\nIn general, if you are healthy with few or no frequent health-related visits, an HDHP might be preferable.",
+                "branches": [
+                  { "label": "Yes", "flow": [
+                    { "type": "step", "title": "Contribute to an HSA", "detail": "While you can contribute to an HSA you open independently, contributing through your employer's HSA also avoids FICA taxes.\nMake sure you have a system to save all receipts and proof of purchase for qualified medical expenses." },
+                    {
+                      "type": "decision",
+                      "title": "Does your employer's HSA account have high fees?",
+                      "branches": [
+                        { "label": "No", "flow": [
+                          { "type": "step", "title": "Keep your HSA contributions in the employer's account", "detail": "Make sure you enroll in the investing portion once you reach the minimum." }
+                        ] },
+                        { "label": "Yes", "flow": [
+                          { "type": "step", "title": "If available, roll your HSA contributions over to another low-fee HSA brokerage" }
+                        ] }
+                      ]
+                    }
+                  ] },
+                  { "label": "No", "flow": [] }
+                ]
+              }
+            ] },
+            { "label": "HSA non-eligible plans", "flow": [] }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ira",
+      "title": "Individual Retirement Account",
+      "flow": [
+        {
+          "type": "decision",
+          "title": "Do you have earned income?",
+          "notes": [
+            { "label": "Special circumstance", "text": "For beginners: if it is before the tax filing date (around April 15) and you had earned income in the previous year, you can contribute to an IRA (Roth or traditional) for the previous calendar year.\nIf the previous calendar year has been funded, or it is past the tax filing date, contribute to an IRA for the current calendar year to get a head start." }
+          ],
+          "branches": [
+            { "label": "Yes", "flow": [
+              {
+                "type": "decision",
+                "title": "Contribute to an individual retirement account (IRA)",
+                "detail": "Calculate your modified adjusted gross income (MAGI).",
+                "notes": [
+                  { "label": "Income limits", "text": "These income ranges are for 2023, covering both the traditional and Roth IRA modified AGI limits. Look up your filing status and which situation applies to you for the tax year you're contributing for." }
+                ],
+                "branches": [
+                  { "label": "Single over $138k · Married over $218k", "flow": [
+                    { "type": "step", "title": "Max out a traditional IRA and convert it to a Roth IRA", "detail": "This is colloquially known as a \"backdoor Roth\". Be aware of the pro-rata rule." }
+                  ] },
+                  { "label": "Single $73k–$138k · Married $116k–$218k", "flow": [
+                    { "type": "step", "title": "Max out a Roth IRA" },
+                    { "type": "step", "title": "If you accidentally contributed to a Roth IRA when the IRS limits say you can't, you can perform a recharacterization" }
+                  ] },
+                  { "label": "Single under $73k · Married under $116k", "flow": [
+                    {
+                      "type": "decision",
+                      "title": "Do you expect your future income to be greater than the IRS threshold?",
+                      "branches": [
+                        { "label": "Yes", "flow": [
+                          { "type": "step", "title": "Be aware of the pro-rata rule", "detail": "If you have a traditional IRA, rollovers are taxed proportionally.\nEvaluate whether you should max out your Roth IRA instead of your traditional IRA." },
+                          { "type": "step", "title": "If you still decide on a traditional IRA, you could open a solo 401(k)", "detail": "Roll your traditional IRA into the solo 401(k) to avoid the pro-rata rule, or into a 401(k) that accepts traditional IRA rollovers." }
+                        ] },
+                        { "label": "No", "flow": [
+                          { "type": "step", "title": "Max out your traditional IRA" }
+                        ] }
+                      ]
+                    }
+                  ] }
+                ]
+              }
+            ] },
+            { "label": "No", "flow": [], "goTo": "espp", "goToLabel": "Skip to the ESPP question" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tax-advantaged",
+      "title": "ESPPs, Additional Savings, and Maxing Out Tax-Advantaged Accounts",
+      "flow": [
+        {
+          "type": "decision",
+          "id": "espp",
+          "title": "Does your employer offer an employee stock purchase plan (ESPP)?",
+          "branches": [
+            { "label": "Yes", "flow": [
+              { "type": "step", "title": "Evaluate whether you should contribute to it", "detail": "Typically, if you get a 15% discount and the shares vest immediately, buying and then selling right away is encouraged." }
+            ] },
+            { "label": "No", "flow": [] }
+          ]
+        },
+        {
+          "type": "decision",
+          "title": "Are you expecting any large, required purchases or personal investments in the near future (3–5 years)?",
+          "detail": "College, professional certifications, a car so you can get to work, buying a house, etc.",
+          "branches": [
+            { "label": "Yes", "flow": [
+              {
+                "type": "step",
+                "title": "Save the amount needed for these expenses",
+                "detail": "In a HYSA, or in a 529 or Coverdell Education Savings Account (ESA) if it's for educational expenses.",
+                "notes": [
+                  { "label": "Special circumstance", "text": "The SECURE 2.0 Act allows rolling 529s over into Roth IRAs, up to a lifetime limit of $35k." }
+                ]
+              }
+            ] },
+            { "label": "No", "flow": [] }
+          ]
+        },
+        {
+          "type": "step",
+          "title": "Finish maxing out your tax-advantaged accounts",
+          "detail": "If you're a W-2 employee, max out your employer's accounts (e.g. a 401(k)). Many on the FIRE path prefer pre-tax accounts, then convert or withdraw in years when they're in a lower tax bracket.\nIf you're self-employed, evaluate maxing out a solo 401(k).",
+          "notes": [
+            { "label": "Special consideration", "text": "If you can't max out BOTH an IRA and an employer account (e.g. 401(k), 457(b)), evaluate whether to favor the employer account over the IRA. But always contribute enough for the employer match (see Employer Match and Emergency Fund).\nIRAs are more flexible, typically with more investment choices and fewer withdrawal limits, while 401(k)s lower your MAGI for immediate tax savings. Some 401(k)s have poor investment options or expensive administrative costs.\nIf you have access to a 457(b), many say it's more valuable than an IRA, since 457(b) withdrawals have no 10% early withdrawal penalty." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "after-tax",
+      "title": "After-Tax 401(k)s, Education Accounts, Taxable Accounts, and Low Interest Loans",
+      "flow": [
+        {
+          "type": "decision",
+          "title": "Do your tax-advantaged accounts offer an after-tax 401(k) with immediate rollover to a Roth account?",
+          "branches": [
+            { "label": "Yes", "flow": [
+              { "type": "step", "title": "Max out the after-tax 401(k) up to the combined $66k limit, and roll it over into a Roth 401(k) or Roth IRA if possible", "detail": "This is known as the \"mega backdoor Roth\", not to be confused with the \"backdoor Roth IRA\"." }
+            ] },
+            { "label": "No", "flow": [] }
+          ]
+        },
+        { "type": "step", "title": "Evaluate whether to contribute to a 529 or ESA for a future generation's education", "detail": "Look up your state's 529 plan for tax deductions." },
+        {
+          "type": "step",
+          "title": "Contribute to a taxable brokerage account, or pay extra on a low interest mortgage",
+          "notes": [
+            { "label": "Alongside", "text": "Evaluate whether tax-loss harvesting is right for you, and be aware of wash sales in taxable accounts." }
+          ]
+        },
+        { "type": "step", "title": "Evaluate paying off low interest debts", "detail": "i.e. below the prime interest rate." },
+        { "type": "step", "title": "Evaluate whether a donor-advised fund makes sense if you make charitable contributions" },
+        { "type": "step", "title": "Rebalance your portfolio's asset allocation to your IPS regularly", "detail": "Keep fees low, and avoid taxable events while rebalancing (e.g. selling stocks in a taxable brokerage)." }
+      ]
+    }
+  ]
+}

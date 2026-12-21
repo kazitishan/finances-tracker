@@ -40,7 +40,7 @@ A **local-only** personal finance organizer with **multiple profiles** (no passw
 - **Budget:** income streams and extra monthly expenses.
 - **Credit score:** the user's FICO score, one entry per month, charted on the Credit Cards page.
 
-From that it derives an **upcoming payments** timeline (Home), per-category **totals**, and a monthly **budget breakdown** (Budgeting).
+From that it derives an **upcoming payments** timeline (Home), per-category **totals**, and a monthly **budget breakdown** (Budgeting). It also has one page of general guidance that uses none of the data: the **FIRE flowchart**.
 
 `private/router.json` lists the profiles and which one is signed in, and each profile's data lives in one JSON file, `private/profiles/<id>/info.json`. All of `private/` except its README is git-ignored. There is no database, no cloud service and no authentication.
 
@@ -143,6 +143,7 @@ Consequences:
     │   ├── globals.css         Design tokens + component classes
     │   ├── page.js             Home: upcoming payments
     │   ├── budgeting/page.js
+    │   ├── fire/page.js        FIRE Flowchart: renders data/fireFlowchart.json
     │   ├── passwords/page.js   Password Manager
     │   ├── taxes/page.js       Taxes: predicted tax forms (linked from Home's Tax Day reminder)
     │   ├── profile/page.js     Profile (name)
@@ -179,6 +180,7 @@ Consequences:
     │   └── ui/                           InfoCard, Modal, PageHeader, FilterMenu, FormActions, AffixInput, icons, ...
     ├── data/platforms.json     Built-in platform names → logo paths
     ├── data/taxes.json         Every tax form the Taxes page knows: names, senders, deadlines, thresholds, reasons
+    ├── data/fireFlowchart.json The FIRE flowchart's sections, steps, questions, answers and notes
     ├── lib/                    Server store (profiles, infoStore, uploads) + pure helpers
     │   ├── profiles.js         router.json: the profiles and who's signed in (server-only, uses fs)
     │   ├── infoStore.js        THE data layer for the signed-in profile (server-only, uses fs)
@@ -859,7 +861,10 @@ Sticky header with a translucent blurred background. Items:
 - **Accounts ▾** → Bank Accounts, Investing
 - **Expenses ▾** → Credit Cards, Subscriptions, Loans, Insurance, Utilities, Other
 - **Budgeting** → `/budgeting`
+- **FIRE** → `/fire`
 - **⚙ Settings** (right side)
+
+On narrow screens the links wrap onto a second row (`flex-wrap` on the `<nav>`) instead of running under ⚙ Settings.
 
 **While no one is signed in, only ⚙ Settings shows** (the nav links are hidden; there's nowhere to go but the picker). They're hidden only once the profile is known to be `null`, not while it loads, so they don't flicker on every page load.
 
@@ -1122,6 +1127,19 @@ The rules. A form is **listed** when the first column's data exists; its **condi
 Roth IRA and 401K accounts get none of the investment forms: what happens inside them isn't reported until money is taken out.
 
 The yearly income in the reasons is `yearlyIncome()`: `paidInMonth()` summed over the tax year's twelve months, as if paid all year at the current pay. Bank accounts have no balance and loan payments have no dates, so 1099-INT and 1098-E can't be more than "maybe". Sales and dividends aren't tracked at all, so every investment form is "maybe".
+
+### FIRE Flowchart: `/fire`
+
+[src/app/fire/page.js](src/app/fire/page.js), in the nav bar right of Budgeting. A rebuild of version 4.3 of the r/financialindependence FIRE flow chart (by u/happyasianpanda, last updated 2023-10-02; the original is an image, linked from the page). It's static: it fetches nothing and doesn't use the profile's data.
+
+- Header ("Where to put each dollar next…"), then a card crediting the source, with its notes, a warning that its dollar figures are 2023's, and an **Original chart** link. Then a row of chips linking to each section (`#<section id>`).
+- One `.card` per section (Section 0–6), with a 4px top border in the original's color for that section (`SECTION_COLORS`: muted, then `--series-8` red, `--series-2` orange, `--series-7` purple, `--series-3` green, `--series-1` blue, red again). Sections are joined by arrows.
+- **Everything the chart says is in [src/data/fireFlowchart.json](src/data/fireFlowchart.json)**: `source` (credit, dates, `figuresYear`, the image URL, notes) and `sections: [{ id, title, flow }]`. A `flow` is a list of blocks, drawn top to bottom with an arrow into each one after the first:
+  - `{ "type": "step", title, detail?, notes? }`: something to do.
+  - `{ "type": "decision", id?, title, detail?, notes?, branches }`: a question, outlined (2px) in the section's color with a diamond, and announced as "Question:" to screen readers. Each branch is `{ label, flow, goTo?, goToLabel? }`: its answer, the steps it leads to (`[]` when it just carries on), and optionally the `id` of a decision it jumps to, shown as a link that ends the branch ("Then ask again" with an up arrow when it loops back to its own question, e.g. moderate interest debt; "Skip to the ESPP question" from earned income).
+  - `detail` and note `text` split into paragraphs on `\n`. `notes` (`[{ label, text }]`) are the original's dashed side boxes ("Special circumstance", "Special consideration", "Income limits", "Alongside"), drawn as dashed boxes inside the block.
+- **How branches are drawn** (`Branches`): side by side, each drops from a line across the top, runs its flow, and rejoins the others on a line across the bottom (a branch with `goTo` doesn't rejoin), and the next block continues from there. A branch with no steps gets an `auto` column (just its label's width) and the rest share the space (`--branch-cols`). They go side by side only once **their own container** is wide enough, using Tailwind container queries (`@container`, `@md` / `@lg` / `@2xl` by how many branches have steps, `BRANCH_LAYOUTS`), so a question nested in a narrow branch stacks even on a wide screen. Stacked, each branch is a bordered panel headed by its answer, and an empty one says "Continue below".
+- Decisions with an `id` get `id="step-<id>"` on their box (`scroll-mt-24` for the sticky nav; `target:` ring when jumped to).
 
 ### Profile: `/profile`
 
@@ -1400,6 +1418,10 @@ Edit `insuranceTypeFields` in [AddInsuranceModal.jsx](src/components/modals/AddI
 ### Add a loan type
 
 Add it to `typesByType["loan-type"]` in Dropdown.jsx.
+
+### Change the FIRE flowchart
+
+Edit [fireFlowchart.json](src/data/fireFlowchart.json); the page draws whatever is there (see [FIRE Flowchart](#fire-flowchart-fire)). A question can have 1–3 branches (`BRANCH_LAYOUTS` has no layout for more). A `goTo` must name a decision's `id`, or the branch just rejoins. When the original publishes new limits, update the figures and `source.figuresYear`.
 
 ### Add or change a tax form
 
