@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { currentProfileWithFire } from "@/lib/infoStore";
 import { signIn, signOut } from "@/lib/profiles";
 
 // Signs in to the profile with the body's `id`.
@@ -9,11 +10,10 @@ export async function PUT(request) {
     } catch {
         return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
     }
-    const profile = signIn(String(body?.id));
-    if (!profile) {
+    if (!signIn(String(body?.id))) {
         return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
-    return NextResponse.json(profile);
+    return NextResponse.json(currentProfileWithFire());
 }
 
 export async function DELETE() {

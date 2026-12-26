@@ -31,8 +31,9 @@ async function sendProfileRequest(url, method, body) {
     return res.json();
 }
 
-// `profile` is the signed-in { name, id, current }: undefined until it loads, null when no one is signed in.
-// `saveProfile({ name })` renames it, `createProfile(name)` adds a profile and signs in to it, `signIn(id)` switches
+// `profile` is the signed-in { name, id, current, showFire }: undefined until it loads, null when no one is signed in.
+// `showFire` is the fire status in its info.json; the rest is from router.json.
+// `saveProfile({ name, showFire })` changes either or both, `createProfile(name)` adds a profile and signs in to it, `signIn(id)` switches
 // to another, `signOut()` signs out and `deleteProfile(name)` deletes the signed-in profile (`name` must match its
 // name) and signs out. Each returns the new profile (or nothing, for signOut and deleteProfile), or throws.
 export function useProfile() {

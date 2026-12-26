@@ -12,7 +12,7 @@ const legacyUploadsDir = path.join(privateDir, "uploads");
 
 // Budgeting info. Income streams are described in src/lib/incomeStreams.js. Each additional expense is
 // { "<name>": <monthly amount> }. Credit scores are described in src/lib/creditScores.js, and tax info in
-// src/lib/taxInfo.js.
+// src/lib/taxInfo.js. "fire" is whether the FIRE page is turned on and the ids of its boxes marked done.
 const defaultUserInfo = {
   "income-streams": [],
   "additional-expenses": [],
@@ -28,6 +28,7 @@ const defaultUserInfo = {
     childrenUnder17: "",
     otherDependents: "",
   },
+  "fire": { "status": false, "progress": [] },
 };
 
 // Matches DEFAULT_INFO in src/lib/infoStore.js.

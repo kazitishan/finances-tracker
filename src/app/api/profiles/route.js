@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { currentProfileWithFire } from "@/lib/infoStore";
 import { createProfile, listProfiles } from "@/lib/profiles";
 
 export async function GET() {
@@ -13,9 +14,8 @@ export async function POST(request) {
     } catch {
         return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
     }
-    const profile = createProfile(body?.name);
-    if (!profile) {
+    if (!createProfile(body?.name)) {
         return NextResponse.json({ error: "A name is required" }, { status: 400 });
     }
-    return NextResponse.json(profile, { status: 201 });
+    return NextResponse.json(currentProfileWithFire(), { status: 201 });
 }

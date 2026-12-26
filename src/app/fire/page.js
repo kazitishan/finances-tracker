@@ -1,8 +1,15 @@
 "use client";
 
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import chart from "@/data/fireFlowchart.json";
+import EmptyState from "@/components/ui/EmptyState";
 import PageHeader from "@/components/ui/PageHeader";
-import { ArrowDownIcon, ArrowUpIcon, ArrowUpRightIcon } from "@/components/ui/icons";
+import { ArrowDownIcon, ArrowUpIcon, ArrowUpRightIcon, CheckIcon } from "@/components/ui/icons";
+import { useProfile } from "@/components/ProfileProvider";
+import { useToast } from "@/components/ToastProvider";
+import { getUserInfo } from "@/util/getUserInfo";
+import { saveUserInfo } from "@/util/saveUserInfo";
 
 // The original chart's section colors: black, red, orange, purple, green, blue, red.
 const SECTION_COLORS = [
@@ -27,6 +34,9 @@ const BRANCH_LAYOUTS = {
 
 const anchorOf = (id) => `step-${id}`;
 
+// Which boxes the user has marked done (a Set of ids, or null while loading), and `toggle(id)` to flip one.
+const ProgressContext = createContext({ done: null, toggle: () => {} });
+
 const line = "bg-[var(--border-strong)]";
 
 // A downward arrow between two boxes.
@@ -41,39 +51,62 @@ function Arrow() {
 
 function Paragraphs({ text, className }) {
   return text.split("\n").map((paragraph, index) => (
-    <p key={index} className={`${className} mt-1.5 first:mt-0`}>{paragraph}</p>
+    <span key={index} className={`${className} mt-1.5 block first:mt-0`}>{paragraph}</span>
   ));
 }
 
 // One box: a step to take, or a question (outlined in the section's color, with a diamond) whose answers follow.
-// Its notes are the original's dashed side boxes (special circumstances and considerations).
+// Its notes are the original's dashed side boxes (special circumstances and considerations). Clicking it marks it
+// done (green, with a check) or not done again; it's disabled until the saved progress has loaded.
 function Box({ node, color }) {
+  const { done, toggle } = useContext(ProgressContext);
+  const isDone = Boolean(done?.has(node.id));
   const isDecision = node.type === "decision";
   return (
-    <div
-      id={node.id ? anchorOf(node.id) : undefined}
-      className="w-full max-w-md scroll-mt-24 rounded-xl border bg-[var(--surface)] px-4 py-3 text-sm target:ring-2 target:ring-[var(--ring)]"
-      style={{ borderColor: isDecision ? color : "var(--border-strong)", borderWidth: isDecision ? 2 : 1 }}
+    <button
+      type="button"
+      id={anchorOf(node.id)}
+      aria-pressed={isDone}
+      disabled={!done}
+      onClick={() => toggle(node.id)}
+      title={isDone ? "Mark as not done" : "Mark as done"}
+      className={`block w-full max-w-md scroll-mt-24 rounded-xl border px-4 py-3 text-left text-sm transition-colors duration-150 target:ring-2 target:ring-[var(--ring)] enabled:cursor-pointer ${
+        isDone ? "bg-[var(--accent-soft)]" : "bg-[var(--surface)] enabled:hover:bg-[var(--surface-hover)]"
+      }`}
+      style={{
+        borderColor: isDone ? "var(--accent)" : isDecision ? color : "var(--border-strong)",
+        borderWidth: isDecision ? 2 : 1,
+      }}
     >
-      <div className="flex items-start gap-2">
+      <span className="flex items-start gap-2">
         {isDecision && (
           <span className="mt-1.5 h-2 w-2 shrink-0 rotate-45" style={{ background: color }} aria-hidden="true" />
         )}
-        <div className="min-w-0 flex-1">
-          <div className="font-medium">
+        <span className="block min-w-0 flex-1">
+          <span className="block font-medium">
             {isDecision && <span className="sr-only">Question: </span>}
             {node.title}
-          </div>
-          {node.detail && <div className="mt-1"><Paragraphs text={node.detail} className="text-muted" /></div>}
-        </div>
-      </div>
+          </span>
+          {node.detail && <span className="mt-1 block"><Paragraphs text={node.detail} className="text-muted" /></span>}
+        </span>
+        <span
+          className={`mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors duration-150 ${
+            isDone
+              ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-contrast)]"
+              : "border-[var(--border-strong)] text-transparent"
+          }`}
+          aria-hidden="true"
+        >
+          <CheckIcon size={12} />
+        </span>
+      </span>
       {(node.notes || []).map((note) => (
-        <div key={note.label} className="mt-3 rounded-lg border border-dashed border-[var(--border-strong)] px-3 py-2">
-          <div className="field-label mb-1">{note.label}</div>
+        <span key={note.label} className="mt-3 block rounded-lg border border-dashed border-[var(--border-strong)] px-3 py-2">
+          <span className="field-label mb-1 block">{note.label}</span>
           <Paragraphs text={note.text} className="text-muted" />
-        </div>
+        </span>
       ))}
-    </div>
+    </button>
   );
 }
 
@@ -168,27 +201,98 @@ function Flow({ blocks, color }) {
   );
 }
 
-// Every box with an id, so a jump can name where it goes.
+// Every box by id (every box has one), so a jump can name where it goes and progress can be counted.
 function collectNodes(blocks, nodes = new Map()) {
   for (const block of blocks) {
-    if (block.id) nodes.set(block.id, block);
+    nodes.set(block.id, block);
     for (const branch of block.branches || []) collectNodes(branch.flow, nodes);
   }
   return nodes;
 }
 const chartNodes = collectNodes(chart.sections.flatMap((section) => section.flow));
+const sectionIds = chart.sections.map((section) => [...collectNodes(section.flow).keys()]);
+const allIds = sectionIds.flat();
+
+// The boxes marked done, saved per profile in user-info's fire.progress. Toggles show at once; saves run one at a
+// time, each re-reading user-info first so it only replaces the progress, and a failed one reloads what's saved.
+function useFireProgress() {
+  const showToast = useToast();
+  const [done, setDone] = useState(null);
+  const queue = useRef(Promise.resolve());
+
+  useEffect(() => {
+    getUserInfo()
+      .then((info) => setDone(new Set(info.fire.progress)))
+      .catch(() => showToast("Couldn't load your progress"));
+  }, [showToast]);
+
+  function save(next) {
+    setDone(next);
+    // Kept in chart order, which also drops ids the chart no longer has.
+    const ids = allIds.filter((id) => next.has(id));
+    queue.current = queue.current.then(async () => {
+      try {
+        const latest = await getUserInfo();
+        await saveUserInfo({ ...latest, fire: { ...latest.fire, progress: ids } });
+      } catch {
+        showToast("Couldn't save");
+        getUserInfo().then((info) => setDone(new Set(info.fire.progress))).catch(() => {});
+      }
+    });
+  }
+
+  function toggle(id) {
+    const next = new Set(done);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    save(next);
+  }
+
+  function clear() {
+    if (!window.confirm("Clear your progress on the whole flowchart?")) return;
+    save(new Set());
+  }
+
+  return { done, toggle, clear };
+}
 
 const longDate = (iso) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
 
+// The page is off until the profile turns it on from the Profile page. Off, it isn't in the nav bar, and opening its
+// URL says how to turn it on.
 export default function FirePage() {
-  const { source, sections } = chart;
-
+  const { profile } = useProfile();
+  if (profile?.showFire) return <FireFlowchart />;
   return (
     <div>
+      <PageHeader title="FIRE Flowchart" />
+      <EmptyState>
+        The FIRE page is turned off. You can turn it on from your{" "}
+        <Link href="/profile" className="text-[var(--accent)] underline">Profile page</Link>.
+      </EmptyState>
+    </div>
+  );
+}
+
+function FireFlowchart() {
+  const { source, sections } = chart;
+  const progress = useFireProgress();
+  const { done } = progress;
+  const countDone = (ids) => ids.filter((id) => done?.has(id)).length;
+  const totalDone = countDone(allIds);
+
+  return (
+    <ProgressContext.Provider value={progress}>
       <PageHeader
         title="FIRE Flowchart"
+        stats={[{ label: "Done", value: done && `${totalDone} of ${allIds.length}` }]}
         description="Where to put each dollar next, from the essentials to taxable investing"
+        actions={totalDone > 0 && (
+          <button type="button" onClick={progress.clear} className="btn btn-secondary">
+            Clear Progress
+          </button>
+        )}
       />
 
       <div className="card mb-6 p-5 text-sm">
@@ -200,6 +304,7 @@ export default function FirePage() {
         <p className="mt-2 text-muted">
           Dollar amounts and income limits are from {source.figuresYear}; check the current year&apos;s before acting on them.
           Questions are outlined in their section&apos;s color, and each answer is labeled where the path splits.
+          Click a box to mark it done (it turns green), and again to undo it.
         </p>
         <a href={source.image} target="_blank" rel="noopener noreferrer" className="link-btn mt-3">
           Original chart
@@ -208,12 +313,21 @@ export default function FirePage() {
       </div>
 
       <nav aria-label="Sections" className="mb-6 flex flex-wrap gap-2">
-        {sections.map((section, index) => (
-          <a key={section.id} href={`#${section.id}`} className="chip inline-flex items-center gap-1.5 hover:bg-[var(--surface-hover)]">
-            <span className="h-2 w-2 rounded-full" style={{ background: SECTION_COLORS[index] }} aria-hidden="true" />
-            {index}. {section.title}
-          </a>
-        ))}
+        {sections.map((section, index) => {
+          const complete = countDone(sectionIds[index]) === sectionIds[index].length;
+          return (
+            <a key={section.id} href={`#${section.id}`} className="chip inline-flex items-center gap-1.5 hover:bg-[var(--surface-hover)]">
+              <span className="h-2 w-2 rounded-full" style={{ background: SECTION_COLORS[index] }} aria-hidden="true" />
+              {index}. {section.title}
+              {complete && (
+                <span className="text-[var(--accent)]">
+                  <CheckIcon size={12} />
+                  <span className="sr-only"> (done)</span>
+                </span>
+              )}
+            </a>
+          );
+        })}
       </nav>
 
       <div className="flex flex-col items-center">
@@ -226,15 +340,31 @@ export default function FirePage() {
               className="card w-full scroll-mt-20 p-5"
               style={{ borderTop: `4px solid ${SECTION_COLORS[index]}` }}
             >
-              <div className="mb-4">
-                <div className="field-label">Section {index}</div>
-                <h2 id={`${section.id}-title`} className="text-lg font-semibold tracking-tight">{section.title}</h2>
+              <div className="mb-4 flex items-start justify-between gap-4">
+                <div>
+                  <div className="field-label">Section {index}</div>
+                  <h2 id={`${section.id}-title`} className="text-lg font-semibold tracking-tight">{section.title}</h2>
+                </div>
+                {done && <SectionProgress count={countDone(sectionIds[index])} total={sectionIds[index].length} />}
               </div>
               <Flow blocks={section.flow} color={SECTION_COLORS[index]} />
             </section>
           </div>
         ))}
       </div>
-    </div>
+    </ProgressContext.Provider>
   );
+}
+
+// "3 of 7 done" beside a section's title, or a green "All done" once every box in it is.
+function SectionProgress({ count, total }) {
+  if (count === total) {
+    return (
+      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-medium text-[var(--accent)]">
+        <CheckIcon size={12} />
+        All done
+      </span>
+    );
+  }
+  return <span className="shrink-0 pt-1 text-xs text-muted tabular-nums">{count} of {total} done</span>;
 }

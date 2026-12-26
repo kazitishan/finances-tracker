@@ -117,13 +117,16 @@ function NavBar() {
                             >
                                 Budgeting
                             </Link>
-                            <Link
-                                href="/fire"
-                                aria-current={pathname === "/fire" ? "page" : undefined}
-                                className={navItemClass(pathname === "/fire")}
-                            >
-                                FIRE
-                            </Link>
+                            {/* Off until it's turned on from the Profile page. */}
+                            {profile?.showFire && (
+                                <Link
+                                    href="/fire"
+                                    aria-current={pathname === "/fire" ? "page" : undefined}
+                                    className={navItemClass(pathname === "/fire")}
+                                >
+                                    FIRE
+                                </Link>
+                            )}
                         </>
                     )}
                 </nav>

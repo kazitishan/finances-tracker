@@ -40,7 +40,7 @@ A **local-only** personal finance organizer with **multiple profiles** (no passw
 - **Budget:** income streams and extra monthly expenses.
 - **Credit score:** the user's FICO score, one entry per month, charted on the Credit Cards page.
 
-From that it derives an **upcoming payments** timeline (Home), per-category **totals**, and a monthly **budget breakdown** (Budgeting). It also has one page of general guidance that uses none of the data: the **FIRE flowchart**.
+From that it derives an **upcoming payments** timeline (Home), per-category **totals**, and a monthly **budget breakdown** (Budgeting). It also has one page of general guidance that uses none of the data: the **FIRE flowchart**, off until a profile turns it on.
 
 `private/router.json` lists the profiles and which one is signed in, and each profile's data lives in one JSON file, `private/profiles/<id>/info.json`. All of `private/` except its README is git-ignored. There is no database, no cloud service and no authentication.
 
@@ -156,7 +156,7 @@ Consequences:
     │       ├── [category]/[id]/route.js   PUT update, DELETE
     │       ├── passwords/route.js         GET saved logins
     │       ├── passwords/[id]/route.js    PUT, DELETE a saved login
-    │       ├── user-info/route.js         GET/PUT budgeting info, credit scores and tax info
+    │       ├── user-info/route.js         GET/PUT budgeting info, credit scores, tax info and FIRE progress
     │       ├── profile/route.js           GET the signed-in profile, PUT its name, DELETE it
     │       ├── profiles/route.js          GET every profile, POST create one (and sign in)
     │       ├── profiles/current/route.js  PUT sign in, DELETE sign out
@@ -256,7 +256,7 @@ Key properties:
 
 ```json
 {
-  "user-info": { "income-streams": [], "additional-expenses": [], "credit-scores": [], "credit-score-reminder": "", "tax-info": { … } },
+  "user-info": { "income-streams": [], "additional-expenses": [], "credit-scores": [], "credit-score-reminder": "", "tax-info": { … }, "fire": { … } },
   "bank accounts": [],
   "credit cards": [],
   "subscriptions": [],
@@ -495,7 +495,7 @@ The icons are full-tile SVGs: a colored 48×48 square with a white line glyph, s
 
 See [§9](#9-saved-logins-the-password-system).
 
-### Budgeting info, credit scores and tax info (`user-info`)
+### Budgeting info, credit scores, tax info and FIRE (`user-info`)
 
 ```json
 {
@@ -503,7 +503,8 @@ See [§9](#9-saved-logins-the-password-system).
   "additional-expenses": [ { "Rent": 3500 }, { "Groceries": 600 } ],
   "credit-scores":       [ { "id": "uuid", "month": "10", "year": "2026", "score": "742" } ],
   "credit-score-reminder": "first",
-  "tax-info":            { "filingStatus": "single", "birthDate": "2005-03-01", "residency": "citizen", "state": "NY", "...": "see below" }
+  "tax-info":            { "filingStatus": "single", "birthDate": "2005-03-01", "residency": "citizen", "state": "NY", "...": "see below" },
+  "fire":                { "status": true, "progress": [ "create-budget", "pay-rent-mortgage", "employer-match" ] }
 }
 ```
 
@@ -562,6 +563,8 @@ The form can't be saved without a name and an amount above 0 (or with the same d
 - Files from before tax info existed have no `"tax-info"`, which reads as every field `""` (`normalizeTaxInfo`). `updateUserInfo` writes only the known keys, and **a PUT without `"tax-info"` keeps the saved one**, so a Budgeting or Credit Cards tab opened before it existed can't wipe it.
 - `isUserInfo` rejects the whole PUT (400) if a choice isn't one of its values, the date isn't `YYYY-MM-DD`, or a count isn't digits (`isTaxInfo`).
 
+**FIRE** ([FIRE Flowchart](#fire-flowchart-fire)): `"fire"` is `{ status, progress }`. `status` is whether the profile has turned the FIRE page on from its [Profile page](#profile-profile), `false` by default. It changes **only through `setFireStatus`** (`PUT /api/profile`): `PUT /api/user-info` ignores the `status` it's sent and keeps the saved one, so a page that loaded earlier can't switch it back. `progress` is the ids of the boxes in [fireFlowchart.json](src/data/fireFlowchart.json) the user has marked done, in chart order. Files without `"fire"` get one on read ([Migrations](#migrations-automatic-on-read)), **a PUT without it keeps the saved one**, and `isUserInfo` rejects the PUT (400) unless `status` is a boolean and `progress` a list of non-empty strings with no repeats (`isFire` in infoStore). Ids the chart no longer has are harmless and are dropped the next time progress is saved.
+
 ### Migrations (automatic, on read)
 
 | Situation | Handled by | Effect |
@@ -573,6 +576,7 @@ The form can't be saved without a name and an amount above 0 (or with the same d
 | No `"passwords"` key | `addPasswordsKey()` | Builds `passwords` from every item's login, then writes the file |
 | An income stream shaped `{ "<name>": <monthly amount> }` | `migrateIncomeStreams()` | Replaces it with a full stream with `frequency: "monthly"` and that amount as `paycheckAmount`, then writes the file. It has no `dayOfMonth` until it's next edited, so it counts in the budget but isn't on Home |
 | An item in a `PLATFORM_FIELDS` category with no `img` | `migrateImages()` | Adds `img` right after its platform field (after `type` for utilities): the built-in logo, the type icon, or for an Other platform its old `customLogo` upload, moved from `public/<folder>/uploads/` to the profile's `uploads/` (`""` if there was none). Drops `customLogo`, then writes the file |
+| No `"fire"` in `"user-info"` | `migrateFire()` (and `importInfo`, through `withFire()`) | Adds `{ status: false, progress }`, with the progress from the older `"fire-progress"` list if there is one, which it drops, then writes the file |
 
 ---
 
@@ -595,7 +599,7 @@ Owns `private/router.json` (see [§6](#profiles-privaterouterjson)). Paths come 
 | `renameCurrentProfile(name)` | `PUT /api/profile` | Trims and saves the signed-in profile's name; `null` if the name is blank or no one is signed in |
 | `deleteCurrentProfile(name)` | `DELETE /api/profile` | Removes the signed-in profile from the file and `rm -rf`s its folder (info.json and uploads), leaving no one signed in. `name`, trimmed, must equal the profile's name (what the user typed to confirm); returns `false`, deleting nothing, if it doesn't or no one is signed in |
 
-Internally, `readRouter()` creates the file (migrating a legacy `info.json`, see [Migrations](#migrations-automatic-on-read)) and normalizes each entry to `{ name, id, current }`: string ids, unsafe ids skipped, only the first `current` counted.
+Internally, `readRouter()` creates the file (migrating a legacy `info.json`, see [Migrations](#migrations-automatic-on-read)) and normalizes each entry to `{ name, id, current }`: string ids, unsafe ids skipped, only the first `current` counted. Any other key is dropped at the next write.
 
 ### [src/lib/infoStore.js](src/lib/infoStore.js)
 
@@ -636,6 +640,8 @@ Exports:
 | `deleteItem(slug, id)` | `DELETE /api/[category]/[id]` | Deletes its uploaded image, removes the item. **Doesn't** touch saved logins |
 | `reorderItems(slug, ids)` | `PUT /api/[category]` | Rebuilds the array in `ids` order. **Items not listed in `ids` are dropped** |
 | `getUserInfo()` / `updateUserInfo(v)` | `/api/user-info` | Update validates the shape, returns `null` if invalid |
+| `setFireStatus(status)` | `PUT /api/profile` | Turns the FIRE page on or off (`fire.status`), keeping the progress |
+| `currentProfileWithFire()` | `/api/profile`, `POST /api/profiles`, `PUT /api/profiles/current` | The signed-in profile's router.json entry plus `showFire`, its `fire.status`; `null` if no one is signed in |
 | `importInfo(data)` | `POST /api/import` | Validates, then replaces everything (see [§8](#8-api-reference)) |
 | `exportInfo()` | `GET /api/download` | Pretty JSON string of the whole file |
 | `listLogins()` | `GET /api/passwords` | Saved logins, each with `img` (from the first item using it that has one) and `usedBy` attached |
@@ -675,8 +681,8 @@ All routes live under `src/app/api`. Bodies are JSON. In Next 16, `params` is a 
 | `DELETE /api/passwords/:id` | | `200 { ok: true }` | |
 | `GET /api/user-info` | | `200` user-info object | |
 | `PUT /api/user-info` | full user-info | `200` saved user-info | `400` invalid JSON or shape |
-| `GET /api/profile` | | `200 { name, id, current }` for the signed-in profile, or `200 null` when no one is | |
-| `PUT /api/profile` | `{ name }` | `200` the renamed profile (name trimmed) | `400` invalid JSON, blank name, or no one signed in |
+| `GET /api/profile` | | `200 { name, id, current, showFire }` for the signed-in profile (`showFire` is its info.json's `fire.status`), or `200 null` when no one is | |
+| `PUT /api/profile` | `{ name?, showFire? }`, at least one | `200` the updated profile (name trimmed) | `400` invalid JSON, neither key, blank name, non-boolean `showFire`, or no one signed in |
 | `DELETE /api/profile` | `{ name }`, the profile's name as typed to confirm | `200 { ok: true }`, with the profile and its data gone and no one signed in | `400` invalid JSON, a name that doesn't match, or no one signed in |
 | `GET /api/profiles` | | `200 [{ name, id, current }]` | |
 | `POST /api/profiles` | `{ name }` | `201` the new profile, now signed in | `400` invalid JSON or blank name |
@@ -861,7 +867,7 @@ Sticky header with a translucent blurred background. Items:
 - **Accounts ▾** → Bank Accounts, Investing
 - **Expenses ▾** → Credit Cards, Subscriptions, Loans, Insurance, Utilities, Other
 - **Budgeting** → `/budgeting`
-- **FIRE** → `/fire`
+- **FIRE** → `/fire`, only when the profile has turned it on (`profile.showFire`, from the [Profile page](#profile-profile)); hidden while the profile loads
 - **⚙ Settings** (right side)
 
 On narrow screens the links wrap onto a second row (`flex-wrap` on the `<nav>`) instead of running under ⚙ Settings.
@@ -897,7 +903,7 @@ While no one is signed in, the menu shows only **Theme**: everything else belong
 ### [ProfileProvider.jsx](src/components/ProfileProvider.jsx)
 
 - Fetches `GET /api/profile` on mount (a failure toasts "Couldn't load your profile") and keeps it in context. It fetches again **whenever the window gains focus**, because the signed-in profile is server state: signing in or out in another tab changes it for this one too.
-- `useProfile()` → `{ profile, saveProfile, createProfile, signIn, signOut, deleteProfile }`. `profile` is `undefined` while loading, `null` when no one is signed in, else `{ name, id, current }`. `saveProfile({ name })` renames it (`PUT /api/profile`), `createProfile(name)` (`POST /api/profiles`) and `signIn(id)` (`PUT /api/profiles/current`) switch to a profile, and `signOut()` (`DELETE /api/profiles/current`) and `deleteProfile(name)` (`DELETE /api/profile`) set it to `null`. Each stores and returns the result, or throws.
+- `useProfile()` → `{ profile, saveProfile, createProfile, signIn, signOut, deleteProfile }`. `profile` is `undefined` while loading, `null` when no one is signed in, else `{ name, id, current, showFire }`. `saveProfile({ name, showFire })` changes either or both (`PUT /api/profile`), `createProfile(name)` (`POST /api/profiles`) and `signIn(id)` (`PUT /api/profiles/current`) switch to a profile, and `signOut()` (`DELETE /api/profiles/current`) and `deleteProfile(name)` (`DELETE /api/profile`) set it to `null`. Each stores and returns the result, or throws.
 - **Signed out:** an effect `router.replace("/")`s from any other path, and `ProfileGate` (inside `<main>`) renders [ProfilePicker](src/components/ProfilePicker.jsx) instead of the page.
 - **Signed in:** `ProfileGate` renders the page inside a `Fragment` **keyed by the profile's id**, so switching profiles remounts the page and its `useEffect`s fetch the new profile's data, with no reload. While the profile is loading (or failed to load) it renders nothing, so pages never fetch before there's a profile.
 - **No name yet:** while the signed-in profile's `name` is `""` (only possible for a profile migrated from an info.json that never had a name), it renders [NamePromptModal](src/components/modals/NamePromptModal.jsx) over every page. The popup can't be closed, so nothing else can be used until a name is saved.
@@ -1087,7 +1093,7 @@ Reached from Settings, not the nav bar. Lists saved logins sorted by platform, t
 [src/app/taxes/page.js](src/app/taxes/page.js). Not in the nav bar: it's reached from Home's Tax Day reminder. It predicts which tax forms the user will get or file for the **tax year before the next Tax Day** (`nextTaxDay().getFullYear() − 1`), so it switches to the next year once Tax Day passes.
 
 - Header: "Taxes", described as "*<year>* tax year · due *<Tax Day>*".
-- First, the **Tax Info** card ([TaxInfoCard](src/components/TaxInfoCard.jsx), `id="tax-info"`), with the fields in [§6](#budgeting-info-credit-scores-and-tax-info-user-info) laid out two to a row: Filing Status, Date of Birth, Residency Status, State of Residence (with a "No state income tax on wages" hint for those states), Can Someone Claim You as a Dependent?, Student Status, and Children Under 17 / Other Dependents (whole numbers). Those last two are hidden, and cleared, when the answer to the dependent question is Yes. **Save Changes** is disabled until something changes; saving fetches the latest user-info again and PUTs it with only `"tax-info"` replaced, so budgeting changes from another tab aren't undone. It toasts "Tax info saved" or "Couldn't save". The page passes it the saved tax info and gets the new value back through `onSaved`, so the predictions below update as soon as it saves (not while typing).
+- First, the **Tax Info** card ([TaxInfoCard](src/components/TaxInfoCard.jsx), `id="tax-info"`), with the fields in [§6](#budgeting-info-credit-scores-tax-info-and-fire-user-info) laid out two to a row: Filing Status, Date of Birth, Residency Status, State of Residence (with a "No state income tax on wages" hint for those states), Can Someone Claim You as a Dependent?, Student Status, and Children Under 17 / Other Dependents (whole numbers). Those last two are hidden, and cleared, when the answer to the dependent question is Yes. **Save Changes** is disabled until something changes; saving fetches the latest user-info again and PUTs it with only `"tax-info"` replaced, so budgeting changes from another tab aren't undone. It toasts "Tax info saved" or "Couldn't save". The page passes it the saved tax info and gets the new value back through `onSaved`, so the predictions below update as soon as it saves (not while typing).
 - One card per group in `TAX_GROUPS` (taxes.json's `groups`: **Employment**, **Student Loans**, **Bank Interest**, **Investments**). Each lists its forms needed first, then maybe, then not needed (dimmed). Each row has the form's short name, its title, "From *<who sends it>*", one sentence on why, a status pill (**Needed** in accent, **Maybe**, **Not needed**), and under them its **conditions** (`ConditionList`): a green check for met, a neutral dash for unknown, a red X for unmet, each with a screen-reader label. A not-needed row dims everything but its conditions, since they say why. The row links to the page its data came from. A group with no forms shows its `empty` text and link from taxes.json.
 - Loads bank accounts, loans, investment accounts and `user-info` on mount; everything else is worked out by `predictTaxForms()` in [taxForms.js](src/lib/taxForms.js). A footer says it's a prediction, not tax advice.
 
@@ -1130,22 +1136,27 @@ The yearly income in the reasons is `yearlyIncome()`: `paidInMonth()` summed ove
 
 ### FIRE Flowchart: `/fire`
 
-[src/app/fire/page.js](src/app/fire/page.js), in the nav bar right of Budgeting. A rebuild of version 4.3 of the r/financialindependence FIRE flow chart (by u/happyasianpanda, last updated 2023-10-02; the original is an image, linked from the page). It's static: it fetches nothing and doesn't use the profile's data.
+[src/app/fire/page.js](src/app/fire/page.js), in the nav bar right of Budgeting **once the profile turns it on** from the [Profile page](#profile-profile) (`fire.status` in `user-info`, off by default; the client reads it as `profile.showFire`). While it's off, `FirePage` renders only the title and a message linking to the Profile page, and `FireFlowchart` (everything below) isn't mounted, so nothing is fetched. A rebuild of version 4.3 of the r/financialindependence FIRE flow chart (by u/happyasianpanda, last updated 2023-10-02; the original is an image, linked from the page). The chart itself is static; the only thing it loads and saves is which boxes the user has marked done.
 
 - Header ("Where to put each dollar next…"), then a card crediting the source, with its notes, a warning that its dollar figures are 2023's, and an **Original chart** link. Then a row of chips linking to each section (`#<section id>`).
 - One `.card` per section (Section 0–6), with a 4px top border in the original's color for that section (`SECTION_COLORS`: muted, then `--series-8` red, `--series-2` orange, `--series-7` purple, `--series-3` green, `--series-1` blue, red again). Sections are joined by arrows.
 - **Everything the chart says is in [src/data/fireFlowchart.json](src/data/fireFlowchart.json)**: `source` (credit, dates, `figuresYear`, the image URL, notes) and `sections: [{ id, title, flow }]`. A `flow` is a list of blocks, drawn top to bottom with an arrow into each one after the first:
-  - `{ "type": "step", title, detail?, notes? }`: something to do.
-  - `{ "type": "decision", id?, title, detail?, notes?, branches }`: a question, outlined (2px) in the section's color with a diamond, and announced as "Question:" to screen readers. Each branch is `{ label, flow, goTo?, goToLabel? }`: its answer, the steps it leads to (`[]` when it just carries on), and optionally the `id` of a decision it jumps to, shown as a link that ends the branch ("Then ask again" with an up arrow when it loops back to its own question, e.g. moderate interest debt; "Skip to the ESPP question" from earned income).
+  - Every block has an **`id`**, unique across the chart. Progress is saved by id, so **never change or reuse an id**: renaming one silently un-marks that box for everyone.
+  - `{ "type": "step", id, title, detail?, notes? }`: something to do.
+  - `{ "type": "decision", id, title, detail?, notes?, branches }`: a question, outlined (2px) in the section's color with a diamond, and announced as "Question:" to screen readers. Each branch is `{ label, flow, goTo?, goToLabel? }`: its answer, the steps it leads to (`[]` when it just carries on), and optionally the `id` of a decision it jumps to, shown as a link that ends the branch ("Then ask again" with an up arrow when it loops back to its own question, e.g. moderate interest debt; "Skip to the ESPP question" from earned income).
   - `detail` and note `text` split into paragraphs on `\n`. `notes` (`[{ label, text }]`) are the original's dashed side boxes ("Special circumstance", "Special consideration", "Income limits", "Alongside"), drawn as dashed boxes inside the block.
 - **How branches are drawn** (`Branches`): side by side, each drops from a line across the top, runs its flow, and rejoins the others on a line across the bottom (a branch with `goTo` doesn't rejoin), and the next block continues from there. A branch with no steps gets an `auto` column (just its label's width) and the rest share the space (`--branch-cols`). They go side by side only once **their own container** is wide enough, using Tailwind container queries (`@container`, `@md` / `@lg` / `@2xl` by how many branches have steps, `BRANCH_LAYOUTS`), so a question nested in a narrow branch stacks even on a wide screen. Stacked, each branch is a bordered panel headed by its answer, and an empty one says "Continue below".
-- Decisions with an `id` get `id="step-<id>"` on their box (`scroll-mt-24` for the sticky nav; `target:` ring when jumped to).
+- Every box gets `id="step-<id>"` (`scroll-mt-24` for the sticky nav; `target:` ring when jumped to).
+- **Marking boxes done.** Every box is a toggle button (`aria-pressed`): clicking it marks it done, with an `--accent-soft` background, `--accent` border and a filled check in its corner, and clicking again undoes it. Questions can be marked too. The boxes are disabled until progress loads. Each section's header shows "*N* of *M* done", or a green **All done** pill, and a finished section's chip at the top gets a check. The page header shows **Done: *N* of 47** and, once anything is done, **Clear Progress** (asks first).
+- Progress (`useFireProgress`, shared with the boxes through `ProgressContext`) is the profile's `fire.progress` ([§6](#budgeting-info-credit-scores-tax-info-and-fire-user-info)). It loads with user-info on mount ("Couldn't load your progress" on failure). A toggle shows at once; saves run **one at a time** (a promise queue), each fetching the latest user-info and PUTting it with only `fire.progress` replaced, like the Taxes page does. A failed save toasts "Couldn't save" and reloads what's saved.
 
 ### Profile: `/profile`
 
 Reached from Settings, not the nav bar. A card with one **Name** field: the signed-in profile's name in `router.json`. It doesn't fetch on its own: it reads and saves through `useProfile()` from [ProfileProvider](#profileproviderjsx), so a name entered in the first-run popup shows up here right away (the card renders once the profile loads). The field holds a `draft` while edited and shows the saved name otherwise. **Save Changes** toasts "Profile saved" or "Couldn't save"; it's disabled while saving, while the name is blank ("A name is required" shows under it), and while the trimmed name matches the saved one.
 
-Below it, a **Delete Profile** card. Deleting takes three confirmations:
+Below it, a **FIRE Page** card with an on/off switch (`.switch`) for the signed-in profile's `showFire` (`fire.status` in its `info.json`). It saves right away through `saveProfile({ showFire })`, separately from the name, and toasts "FIRE page turned on" / "turned off" or "Couldn't save"; the nav bar's FIRE link appears or disappears at once, since both read the same context. Turning it off keeps `fire.progress`.
+
+Last, a **Delete Profile** card. Deleting takes three confirmations:
 
 1. The card's **Delete Profile** button opens [DeleteProfileModal](src/components/modals/DeleteProfileModal.jsx).
 2. A warning that all the data will be lost, with a **Press here to download the data** button (the same `/api/download` link as Settings → Download Info), and Cancel / **Continue**.
@@ -1324,13 +1335,13 @@ Everything is in [globals.css](src/app/globals.css): design tokens, then a `@lay
 | Group | Classes |
 |---|---|
 | Buttons | `.btn`, `.btn-primary`, `.btn-secondary`, `.btn-danger`, `.icon-btn`, `.link-btn` |
-| Forms | `.field` (inputs, selects, textareas, and dropdown triggers; `select.field` hides the browser arrow and draws `--select-chevron` so it matches the custom dropdowns), `.field-label` (small uppercase), `.field-error`, `.field-hint`, `.form-section` (top border, used for groups like "Debit Card Info" and "Notes") |
+| Forms | `.switch` with a `.switch-thumb` inside (a `role="switch"` button, styled by `aria-checked`), `.field` (inputs, selects, textareas, and dropdown triggers; `select.field` hides the browser arrow and draws `--select-chevron` so it matches the custom dropdowns), `.field-label` (small uppercase), `.field-error`, `.field-hint`, `.form-section` (top border, used for groups like "Debit Card Info" and "Notes") |
 | Surfaces | `.card` (with a `rise-in` entry animation), `.logo-tile` (40×40), `.upload-tile`, `.drop-zone`, `.chip`, `.chip-danger`, `.tooltip` (shown on `.group:hover`) |
 | Overlays | `.modal-backdrop`, `.modal-panel`, `.dropdown-panel`, `.dropdown-item`, `.toast` |
 | Cards | `.expand` (grid-rows 0fr→1fr animation via `data-open`), `.detail-row`, `.detail-label`, `.key-stat*`, `.copyable`, `.card-body:empty::before` |
 
 Design rules stated in the CSS comments:
-- **Accent color marks data in only one place**: the key stat on a card.
+- **Accent color marks data in only one place**: the key stat on a card. The exception is the FIRE Flowchart, where it marks the boxes the user has done.
 - **Danger chips are only for warnings**, such as a card about to expire.
 
 Animations: `fade-in`, `pop-in`, `toast-in`, `rise-in`.
@@ -1368,7 +1379,7 @@ Things that surprise people, collected in one place. Some are deliberate trade-o
 - **The signed-in profile is server-wide**, not per tab. Signing in to another profile in one tab switches every tab; the others catch up the next time their window gains focus (ProfileProvider refetches then). Until then, a background tab that saves would be saving into the newly signed-in profile.
 - Data routes called while signed out **500** rather than 401 (`currentProfileDir()` throws and route handlers don't catch it).
 - Only the signed-in profile can be deleted. To delete another, sign in to it first.
-- **Budgeting and the Credit Cards page both save the whole `user-info`.** Each sends its own copy with its list changed, so with both open in two tabs, saving in one can undo a change made in the other since it loaded. Tax info on the Taxes page is safer: it re-fetches before saving, but the other two pages can still undo a tax info change made after they loaded.
+- **Budgeting and the Credit Cards page both save the whole `user-info`.** Each sends its own copy with its list changed, so with both open in two tabs, saving in one can undo a change made in the other since it loaded. Tax info on the Taxes page and FIRE progress are safer: they re-fetch before saving, but Budgeting and Credit Cards can still undo a tax info or FIRE progress change made after they loaded. The FIRE page's on/off status can't be undone this way.
 
 **Hidden stale fields**
 - Switching a bank account from Checking to Savings **hides** the debit fields but doesn't clear them. If `cardNumber` stays filled, the account still appears as a **payment method**.
@@ -1421,7 +1432,7 @@ Add it to `typesByType["loan-type"]` in Dropdown.jsx.
 
 ### Change the FIRE flowchart
 
-Edit [fireFlowchart.json](src/data/fireFlowchart.json); the page draws whatever is there (see [FIRE Flowchart](#fire-flowchart-fire)). A question can have 1–3 branches (`BRANCH_LAYOUTS` has no layout for more). A `goTo` must name a decision's `id`, or the branch just rejoins. When the original publishes new limits, update the figures and `source.figuresYear`.
+Edit [fireFlowchart.json](src/data/fireFlowchart.json); the page draws whatever is there (see [FIRE Flowchart](#fire-flowchart-fire)). A question can have 1–3 branches (`BRANCH_LAYOUTS` has no layout for more). Every block needs a new, unique `id`; keep the existing ones, since saved progress uses them. A `goTo` must name a decision's `id`, or the branch just rejoins. When the original publishes new limits, update the figures and `source.figuresYear`.
 
 ### Add or change a tax form
 

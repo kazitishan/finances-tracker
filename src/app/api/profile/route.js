@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
+import { currentProfileWithFire, setFireStatus } from "@/lib/infoStore";
 import { currentProfile, deleteCurrentProfile, renameCurrentProfile } from "@/lib/profiles";
 
 // The signed-in profile, or null if no one is signed in.
 export async function GET() {
-    return NextResponse.json(currentProfile());
+    return NextResponse.json(currentProfileWithFire());
 }
 
+// Changes the signed-in profile's name (in router.json), whether it shows the FIRE page (`showFire`, saved as
+// fire.status in its info.json), or both. Nothing is written unless everything sent is valid.
 export async function PUT(request) {
     let body;
     try {
@@ -13,11 +16,16 @@ export async function PUT(request) {
     } catch {
         return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
     }
-    const profile = renameCurrentProfile(body?.name);
-    if (!profile) {
+    const { name, showFire } = body ?? {};
+    const valid = currentProfile()
+        && (name !== undefined || showFire !== undefined)
+        && (showFire === undefined || typeof showFire === "boolean")
+        && (name === undefined || renameCurrentProfile(name));
+    if (!valid) {
         return NextResponse.json({ error: "Not a valid profile" }, { status: 400 });
     }
-    return NextResponse.json(profile);
+    if (showFire !== undefined) setFireStatus(showFire);
+    return NextResponse.json(currentProfileWithFire());
 }
 
 // Deletes the signed-in profile and all of its data. The body's `name` must match the profile's name.

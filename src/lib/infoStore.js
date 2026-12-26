@@ -5,7 +5,7 @@ import { emptyIncomeStream } from "@/lib/incomeStreams";
 import { emptyTaxInfo, isTaxInfo, normalizeTaxInfo } from "@/lib/taxInfo";
 import { itemName } from "@/lib/itemNames";
 import { builtInLogo, utilityIcon } from "@/lib/logos";
-import { currentProfileDir } from "@/lib/profiles";
+import { currentProfile, currentProfileDir } from "@/lib/profiles";
 import { deleteUpload, isPendingUpload, isUpload, moveLegacyUpload, saveUpload } from "@/lib/uploads";
 
 // The signed-in profile's info.json, private/profiles/<id>/info.json (see lib/profiles.js). Throws if no one is
@@ -16,13 +16,16 @@ function infoPath() {
 
 // Budgeting info. Income streams are described in lib/incomeStreams.js. Each additional expense is a
 // one-key object, { "<name>": <monthly amount> }, e.g. { "Rent": 3500 }. Credit scores are described in
-// lib/creditScores.js, and tax info in lib/taxInfo.js.
+// lib/creditScores.js, and tax info in lib/taxInfo.js. `fire` is about the FIRE page: `status` is
+// whether it's turned on (from the Profile page), and `progress` the ids of the boxes in data/fireFlowchart.json the
+// user has marked done.
 const DEFAULT_USER_INFO = {
     "income-streams": [],
     "additional-expenses": [],
     "credit-scores": [],
     "credit-score-reminder": "",
     "tax-info": emptyTaxInfo,
+    fire: { status: false, progress: [] },
 };
 
 const DEFAULT_INFO = {
@@ -189,6 +192,19 @@ function migrateImages(info) {
     if (changed) writeInfo(info);
 }
 
+// `userInfo` with a `fire`. It replaces "fire-progress", which used to hold just the progress; info from before either
+// existed gets an empty one that's turned off.
+function withFire(userInfo) {
+    const { "fire-progress": progress = [], ...rest } = userInfo;
+    return "fire" in rest ? rest : { ...rest, fire: { status: false, progress } };
+}
+
+function migrateFire(info) {
+    if ("fire" in info["user-info"]) return;
+    info["user-info"] = withFire(info["user-info"]);
+    writeInfo(info);
+}
+
 function readInfo() {
     const file = infoPath();
     if (!fs.existsSync(file)) {
@@ -200,6 +216,7 @@ function readInfo() {
     if (!info.passwords) addPasswordsKey(info);
     migrateIncomeStreams(info);
     migrateImages(info);
+    migrateFire(info);
     return info;
 }
 
@@ -226,7 +243,19 @@ function isUserInfo(value) {
         && Array.isArray(additionalExpenses) && additionalExpenses.every(isAmountEntry)
         && Array.isArray(creditScores) && creditScores.every(isCreditScore)
         && isReminder(value?.["credit-score-reminder"] ?? "")
-        && isTaxInfo(value?.["tax-info"]);
+        && isTaxInfo(value?.["tax-info"])
+        && isFireProgress(value?.["fire-progress"] ?? [])
+        && (value?.fire === undefined || isFire(value.fire));
+}
+
+// The ids of the FIRE flowchart boxes marked done: strings, each once.
+function isFireProgress(value) {
+    return Array.isArray(value) && value.every((id) => typeof id === "string" && id !== "")
+        && new Set(value).size === value.length;
+}
+
+function isFire(value) {
+    return Boolean(value) && typeof value === "object" && typeof value.status === "boolean" && isFireProgress(value.progress);
 }
 
 export function getUserInfo() {
@@ -244,9 +273,29 @@ export function updateUserInfo(userInfo) {
         "credit-score-reminder": userInfo["credit-score-reminder"] ?? "",
         // A page that doesn't send tax info (one opened before it existed) keeps what's saved.
         "tax-info": normalizeTaxInfo(userInfo["tax-info"] ?? info["user-info"]["tax-info"]),
+        // Same for FIRE progress. The status only changes through setFireStatus(), so a page that loaded before it was
+        // switched can't switch it back.
+        fire: {
+            status: info["user-info"].fire.status,
+            progress: userInfo.fire?.progress ?? info["user-info"].fire.progress,
+        },
     };
     writeInfo(info);
     return info["user-info"];
+}
+
+// Turns the FIRE page on or off for the signed-in profile, keeping its progress.
+export function setFireStatus(status) {
+    const info = readInfo();
+    info["user-info"] = { ...info["user-info"], fire: { ...info["user-info"].fire, status } };
+    writeInfo(info);
+}
+
+// The signed-in profile as the client gets it: its router.json entry plus `showFire`, its info.json's fire status.
+// Null if no one is signed in.
+export function currentProfileWithFire() {
+    const profile = currentProfile();
+    return profile && { ...profile, showFire: getUserInfo().fire.status };
 }
 
 export function listItems(category) {
@@ -331,7 +380,7 @@ export function importInfo(data) {
     if ("user-info" in data && !isUserInfo(data["user-info"])) return false;
 
     const info = {
-        "user-info": { ...DEFAULT_USER_INFO, ...data["user-info"] },
+        "user-info": { ...DEFAULT_USER_INFO, ...withFire(data["user-info"] ?? {}) },
         ...Object.fromEntries(listKeys.map((key) => [key, data[key] || []])),
     };
     if ("passwords" in data) writeInfo(info);

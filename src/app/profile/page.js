@@ -13,6 +13,7 @@ export default function ProfilePage() {
   // What's typed in the field, or null to show the saved name.
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [savingFire, setSavingFire] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const showToast = useToast();
 
@@ -29,6 +30,19 @@ export default function ProfilePage() {
       showToast("Couldn't save");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function toggleFire() {
+    const showFire = !profile.showFire;
+    setSavingFire(true);
+    try {
+      await saveProfile({ showFire });
+      showToast(showFire ? "FIRE page turned on" : "FIRE page turned off");
+    } catch {
+      showToast("Couldn't save");
+    } finally {
+      setSavingFire(false);
     }
   }
 
@@ -60,6 +74,30 @@ export default function ProfilePage() {
             </button>
           </div>
         </form>
+      )}
+
+      {profile && (
+        <div className="card mt-6 flex items-center justify-between gap-4 p-5">
+          <div>
+            <div id="fire-label" className="font-medium">FIRE Page</div>
+            <div id="fire-description" className="text-sm text-muted">
+              Shows the FIRE (financial independence, retire early) flowchart in the navigation bar. Turning it off keeps
+              your progress.
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={profile.showFire}
+            aria-labelledby="fire-label"
+            aria-describedby="fire-description"
+            onClick={toggleFire}
+            disabled={savingFire}
+            className="switch"
+          >
+            <span className="switch-thumb" />
+          </button>
+        </div>
       )}
 
       {profile && (
