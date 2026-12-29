@@ -224,6 +224,23 @@ body {
   }
   .card:hover { border-color: var(--border-strong); }
 
+  /* Greyed out, for an item that isn't in use now, like a paused subscription. Its buttons still work, and its
+     .card-action (what brings it back) keeps its color. */
+  .card[data-muted="true"] {
+    background: transparent;
+    border-style: dashed;
+    border-color: var(--border-strong);
+    box-shadow: none;
+    color: var(--muted);
+  }
+  .card .logo-tile { transition: filter 0.2s, opacity 0.2s; }
+  .card[data-muted="true"] .logo-tile { filter: grayscale(1); opacity: 0.5; }
+  .card[data-muted="true"] .key-stat-value { color: var(--muted); }
+  .card[data-muted="true"] :is(.key-stat-box, .link-btn:not(.card-action)) {
+    background: var(--surface-hover);
+    color: var(--muted);
+  }
+
   .logo-tile {
     @apply flex items-center justify-center shrink-0 rounded-xl overflow-hidden;
     width: 2.5rem;

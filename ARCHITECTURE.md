@@ -296,7 +296,7 @@ Files created before utilities, other expenses or loan groups existed have no ke
 - Empty fields are stored as `""`, not omitted. Each modal's `initialFormState` defines every key.
 - Each item gets `id: crypto.randomUUID()` on the server when it's added.
 - **Updates replace the whole item.** `PUT` sends the full form, and the server stores `{ ...updates, id }`; it doesn't merge with the old object.
-- Exceptions to "strings only": `recurringInvestments` and `disbursements` are arrays, and additional expense amounts are real numbers.
+- Exceptions to "strings only": `recurringInvestments` and `disbursements` are arrays, a subscription's `paused` is a boolean, and additional expense amounts are real numbers.
 
 ### Item schemas
 
@@ -362,6 +362,7 @@ Other expenses and loan groups have no platform field, picture or login, so they
 | `billingCycle` | `"month"` (default) \| `"year"` |
 | `billingMonth` | `"01"`–`"12"`, only used when yearly ("Renewal Month") |
 | `billingDay` | `"1"`–`"28"` |
+| `paused` | boolean, `false` by default; subscriptions saved before this field existed have none, which also means not paused. Set by the card's Pause / Resume button, not the form, which only carries it through a save. A paused subscription keeps all its details but costs nothing: it's left out of the page's totals, Home and Budgeting |
 
 **Loan** ([AddLoanModal.jsx](src/components/modals/AddLoanModal.jsx))
 
@@ -992,7 +993,7 @@ Everything coming up, soonest first. It fetches every category with dates, plus 
 | Credit card | Credit card payment | next `dueDate` day | — |
 | Credit card with a `dueDate` and `statementClosingDays` | Statement closing | `nextBusinessDaysAfter(dueDate, statementClosingDays)`, always a weekday | — |
 | Credit card with an `annualFee` above 0 and a `renewalMonth` | Annual fee | next `renewalMonth`/`renewalDay` | `annualFee` |
-| Subscription | Subscription payment | monthly: next `billingDay`; yearly: next `billingMonth`/`billingDay` | `cost` |
+| Subscription that isn't `paused` | Subscription payment | monthly: next `billingDay`; yearly: next `billingMonth`/`billingDay` | `cost` |
 | Bank account | Interest payment | next first or last day of the month (`interestPaymentDate`) | — |
 | Loan group (with at least one loan) | Loan payment, named after the group, with its first loan's picture | next group `paymentDay` | group `monthlyPayment` |
 | Loan in no group | Loan payment | next `paymentDay` | `monthlyPayment` |
@@ -1041,9 +1042,10 @@ It uses the standard `PageHeader` (title, "N total", search over name and kind, 
 ### Subscriptions: `/expenses/subscriptions`
 
 - Also loads credit cards and bank accounts.
-- Stats: **Monthly Total** = sum of monthly-billed costs; **Yearly Total** = monthly × 12 + sum of yearly-billed costs.
-- Filters: Subscription, Type, Payment Method. Search: name, subscription, type label.
+- Stats: **Paused** = how many are paused (hidden when none are); **Monthly Total** = sum of monthly-billed costs; **Yearly Total** = monthly × 12 + sum of yearly-billed costs. Both totals, and the "N total" count, leave out paused subscriptions.
+- Filters: Status (Active / Paused), Subscription, Type, Payment Method. Search: name, subscription, type label.
 - Card: type tag; key stat "Monthly/Yearly Cost"; "Renews" row; Payment Method box.
+- **Pausing.** The pause button before Edit saves the subscription with `paused: true` right away (`handleTogglePaused`). The card stays where it is in the list but is greyed out (`InfoCard`'s `muted`), with a "Paused" tag, its renewal row labeled "Renews When Resumed", and a green **Resume** button in place of the pause icon. It can still be opened, edited and rearranged, and its login stays in the Password Manager.
 
 ### Loans: `/expenses/loans`
 
@@ -1250,6 +1252,7 @@ Paydays are **not** moved for weekends or holidays: a stream set to the 15th pay
 
 | Category | Counted this month as |
 |---|---|
+| Subscription, `paused` | 0 |
 | Subscription, monthly | `cost` |
 | Subscription, yearly | full `cost`, **only in its renewal month** (otherwise 0) |
 | Utility | same as subscription (`billedCost` handles both) |
@@ -1298,9 +1301,9 @@ Placeholders are generated from the type: "Select a bank", "Search loan provider
 
 | Component | Notes |
 |---|---|
-| `InfoCard` | Logo tile, title, subtitle (or "—"; left out when it's the same as the title), chips (strings, or `{label, tone:"danger"}`), optional key `stat` `{label, value, caption, lines}` shown in the header and again in the expanded body, where optional `lines` (`[{label, value}]`, the figures that add up to it) sit above it with a total line between, **Open** link (`target=_blank`, `noopener`; `linkHref()` adds `https://` when it was typed without one), Edit pencil, chevron. Clicking the header toggles it. The collapsed body is `inert`. If no detail rows render, CSS shows "No other details". `nested` makes it a compact borderless row for inside another card (used by loan groups), with an icon-only Open link |
+| `InfoCard` | Logo tile, title, subtitle (or "—"; left out when it's the same as the title), chips (strings, or `{label, tone:"danger"}`), optional key `stat` `{label, value, caption, lines}` shown in the header and again in the expanded body, where optional `lines` (`[{label, value}]`, the figures that add up to it) sit above it with a total line between, **Open** link (`target=_blank`, `noopener`; `linkHref()` adds `https://` when it was typed without one), Edit pencil, chevron. Clicking the header toggles it. The collapsed body is `inert`. If no detail rows render, CSS shows "No other details". `nested` makes it a compact borderless row for inside another card (used by loan groups), with an icon-only Open link. `muted` greys the card out (`data-muted`), and `action` is an extra button before Edit; both are used by subscriptions, for pausing |
 | `Modal` | Backdrop + panel; X, backdrop click and **Escape** close it. Without `onClose` there's no X and neither backdrop nor Escape closes it (used by `NamePromptModal`). A module-level **stack** makes Escape close only the innermost modal. Locks body scroll while open |
-| `PageHeader` | Title, "N total", non-empty stats, optional `description`, optional `actions` (extra buttons placed before the rest, e.g. Loans' New Group), Rearrange + Add buttons (each only when its handler is passed), search + filter row (only when count > 0; `searchPlaceholder` defaults to "Search *title*...") |
+| `PageHeader` | Title, "N total", non-empty stats, optional `description`, optional `actions` (extra buttons placed before the rest, e.g. Loans' New Group), Rearrange + Add buttons (each only when its handler is passed), search + filter row (only when `searchable`, which defaults to count > 0; Subscriptions passes it because its count leaves out paused ones; `searchPlaceholder` defaults to "Search *title*...") |
 | `FormActions` | Form footer: Delete (when `isEditing` and `onDelete` is passed) + primary "Add" / "Save Changes"; optional `disabled` and a `hint` under them |
 | `AffixInput` | A `.field` input with `prefix` (e.g. `$`) or `suffix` (e.g. `%`) drawn inside it. `$` inputs get the placeholder `0.00` and `%` ones `0` unless given another; other props go to the `<input>`, `className` to the wrapper |
 | `NotesField` | The Notes textarea `form-section` at the bottom of a form |
@@ -1340,7 +1343,7 @@ Everything is in [globals.css](src/app/globals.css): design tokens, then a `@lay
 | Forms | `.switch` with a `.switch-thumb` inside (a `role="switch"` button, styled by `aria-checked`), `.field` (inputs, selects, textareas, and dropdown triggers; `select.field` hides the browser arrow and draws `--select-chevron` so it matches the custom dropdowns), `.field-label` (small uppercase), `.field-error`, `.field-hint`, `.form-section` (top border, used for groups like "Debit Card Info" and "Notes") |
 | Surfaces | `.pill` (a status at the right of a row, colored by its user), `.empty-note` (dashed message in an empty card section; a whole empty page uses `EmptyState`), `.card` (with a `rise-in` entry animation), `.logo-tile` (40×40), `.upload-tile`, `.drop-zone`, `.chip`, `.chip-danger`, `.tooltip` (shown on `.group:hover`) |
 | Overlays | `.modal-backdrop`, `.modal-panel`, `.dropdown-panel`, `.dropdown-item`, `.toast` |
-| Cards | `.expand` (grid-rows 0fr→1fr animation via `data-open`), `.detail-row`, `.detail-label`, `.key-stat*`, `.copyable`, `.card-body:empty::before` |
+| Cards | `.card[data-muted="true"]` (greyed out, dashed border; a `.link-btn` with `.card-action` keeps its color), `.expand` (grid-rows 0fr→1fr animation via `data-open`), `.detail-row`, `.detail-label`, `.key-stat*`, `.copyable`, `.card-body:empty::before` |
 
 Design rules stated in the CSS comments:
 - **Accent color marks data in only one place**: the key stat on a card. The exception is the FIRE Flowchart, where it marks the boxes the user has done.

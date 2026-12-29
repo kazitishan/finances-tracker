@@ -7,10 +7,34 @@ import DetailRow from "@/components/ui/DetailRow";
 import { NotesSection } from "@/components/ui/DetailSection";
 import LoginDetailRow from "@/components/info/LoginDetailRow";
 import PaymentMethodCard from "@/components/info/PaymentMethodCard";
+import { PauseIcon, PlayIcon } from "@/components/ui/icons";
 import { itemName } from "@/lib/itemNames";
 import { typeLabel } from "@/components/dropdowns/TypeDropdown";
 
-function SubscriptionInfo({ subscription, creditCards = [], bankAccounts = [], onEdit }) {
+// Pauses the subscription, or resumes it. It's one button either way, so it keeps keyboard focus when it's used.
+function PauseButton({ name, paused, onToggle }) {
+    return (
+        <div className="group relative shrink-0">
+            <button
+                type="button"
+                onClick={(e) => {
+                    e.stopPropagation();
+                    onToggle();
+                }}
+                className={paused ? "link-btn card-action cursor-pointer" : "icon-btn"}
+                aria-label={`${paused ? "Resume" : "Pause"} ${name}`}
+            >
+                {paused ? <PlayIcon size={12} /> : <PauseIcon size={15} />}
+                {paused && "Resume"}
+            </button>
+            {!paused && <span className="tooltip" aria-hidden="true">Pause</span>}
+        </div>
+    );
+}
+
+function SubscriptionInfo({ subscription, creditCards = [], bankAccounts = [], onTogglePaused, onEdit }) {
+    const name = itemName("subscriptions", subscription);
+    const paused = Boolean(subscription.paused);
     const typeName = typeLabel(subscription.type, subscription.otherType);
     const paymentAccount = findPaymentAccount(subscription.paymentMethod, { creditCards, bankAccounts });
 
@@ -29,15 +53,17 @@ function SubscriptionInfo({ subscription, creditCards = [], bankAccounts = [], o
         <InfoCard
             image={subscription.img}
             imageAlt={subscription.subscription}
-            title={itemName("subscriptions", subscription)}
+            title={name}
             subtitle={subscription.subscription}
-            tags={[typeName].filter(Boolean)}
+            tags={[paused && "Paused", typeName].filter(Boolean)}
             stat={costStat}
             link={subscription.link}
+            muted={paused}
+            action={<PauseButton name={name} paused={paused} onToggle={onTogglePaused} />}
             onEdit={onEdit}
         >
             <LoginDetailRow username={subscription.loginUsername} password={subscription.loginPassword} />
-            <DetailRow label="Renews" value={renewsLabel} />
+            <DetailRow label={paused ? "Renews When Resumed" : "Renews"} value={renewsLabel} />
 
             {paymentAccount && (
                 <PaymentMethodCard

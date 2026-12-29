@@ -24,6 +24,7 @@ const initialFormState = {
     billingCycle: "month",
     billingMonth: "",
     billingDay: "",
+    paused: false,
     notes: "",
 };
 

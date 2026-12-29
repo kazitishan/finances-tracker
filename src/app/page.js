@@ -73,6 +73,7 @@ function buildPayments(cards, subscriptions, bankAccounts, loans, loanGroups, po
     }));
 
   const subscriptionPayments = subscriptions
+    .filter((subscription) => !subscription.paused)
     .map((subscription) => ({
       id: `subscription-${subscription.id}`,
       kind: "Subscription payment",

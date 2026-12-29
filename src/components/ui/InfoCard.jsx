@@ -8,12 +8,13 @@ import { linkHref } from "@/lib/formUtils";
 // Header layout shared by every card: subtitle for identifying details, tags for categories
 // (strings, or { label, tone: "danger" } for warnings), and an optional `stat` ({ label, value, caption, lines }) for the single key figure,
 // shown in the header and again on its own line when expanded. `lines` ([{ label, value }]) add up to it, and are shown above it when expanded.
+// `muted` greys the card out, for an item that isn't in use now; `action` is an extra button, before Edit.
 // `nested` makes it a compact row inside another card, with a line above it instead of a border around it.
-function InfoCard({ image, imageAlt, title, subtitle, tags = [], stat, link, nested = false, onEdit, children }) {
+function InfoCard({ image, imageAlt, title, subtitle, tags = [], stat, link, nested = false, muted = false, action, onEdit, children }) {
     const [expanded, setExpanded] = useState(false);
 
     return (
-        <div className={nested ? "border-t border-[var(--border)]" : "card"}>
+        <div className={nested ? "border-t border-[var(--border)]" : "card"} data-muted={muted}>
             <div
                 className={`flex items-center gap-3 px-4 cursor-pointer ${nested ? "py-2.5 transition-colors duration-100 hover:bg-[var(--surface-hover)]" : "py-4"}`}
                 onClick={() => setExpanded((prev) => !prev)}
@@ -72,6 +73,7 @@ function InfoCard({ image, imageAlt, title, subtitle, tags = [], stat, link, nes
                         <ArrowUpRightIcon size={12} />
                     </a>
                 )}
+                {action}
                 <button
                     type="button"
                     onClick={(e) => {

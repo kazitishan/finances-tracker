@@ -22,7 +22,7 @@ async function getItems(category) {
 
 // What each subscription, loan (or loan group), insurance policy, utility, recurring investment and card annual fee costs in the
 // month of `date` (this month by default), as { id, name, amount } lists. Items that cost nothing that month, or
-// have no cost entered, are left out.
+// have no cost entered, are left out, and so are paused subscriptions.
 export async function getMonthlyExpenses(date = new Date()) {
     const [subscriptions, loans, loanGroups, insurance, utilities, investmentAccounts, creditCards] = await Promise.all(
         ["subscriptions", "loans", "loan-groups", "insurance", "utilities", "investment-accounts", "credit-cards"].map(getItems)
@@ -31,7 +31,7 @@ export async function getMonthlyExpenses(date = new Date()) {
     const month = String(date.getMonth() + 1).padStart(2, "0");
 
     return {
-        subscriptions: withCost(subscriptions.map((subscription) => ({
+        subscriptions: withCost(subscriptions.filter((subscription) => !subscription.paused).map((subscription) => ({
             id: subscription.id,
             name: itemName("subscriptions", subscription),
             amount: billedCost(subscription, month),

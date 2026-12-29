@@ -3,10 +3,12 @@ import SearchInput from "@/components/ui/SearchInput";
 import FilterMenu from "@/components/ui/FilterMenu";
 
 // The top of every page. Rearrange and Add show only when their handlers are passed, after any extra `actions`
-// (buttons a page adds, like Loans' New Group); the search and filter row shows once there's something to search.
+// (buttons a page adds, like Loans' New Group); the search and filter row shows once there's something to search
+// (`searchable`, for a page whose `count` leaves some items out).
 function PageHeader({
     title,
     count,
+    searchable = count > 0,
     stats = [],
     description,
     search,
@@ -55,7 +57,7 @@ function PageHeader({
                     </div>
                 )}
             </div>
-            {onSearchChange && count > 0 && (
+            {onSearchChange && searchable && (
                 <div className="mt-4 flex gap-2">
                     <SearchInput
                         value={search}

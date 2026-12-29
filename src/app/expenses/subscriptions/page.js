@@ -7,6 +7,7 @@ import RearrangeModal from "@/components/modals/RearrangeModal";
 import PageHeader from "@/components/ui/PageHeader";
 import EmptyState from "@/components/ui/EmptyState";
 import { NoMatches } from "@/components/ui/SearchInput";
+import { useToast } from "@/components/ToastProvider";
 import { useUrlFilters } from "@/components/useUrlFilters";
 import { findPaymentAccount } from "@/util/findPaymentAccount";
 import { formatCurrency, matchesSearch } from "@/lib/formUtils";
@@ -15,6 +16,7 @@ import { itemName } from "@/lib/itemNames";
 import { typeLabel } from "@/components/dropdowns/TypeDropdown";
 
 function Subscriptions() {
+  const showToast = useToast();
   const [subscriptions, setSubscriptions] = useState([]);
   const [search, setSearch] = useState("");
   const [loaded, setLoaded] = useState(false);
@@ -62,6 +64,22 @@ function Subscriptions() {
     setIsAddOpen(true);
   }
 
+  async function handleTogglePaused(subscription) {
+    const paused = !subscription.paused;
+    try {
+      const res = await fetch(`/api/subscriptions/${subscription.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...subscription, paused }),
+      });
+      if (!res.ok) throw new Error(`Save failed: ${res.status}`);
+      handleSaved(await res.json());
+      showToast(paused ? "Paused" : "Resumed");
+    } catch {
+      showToast(paused ? "Couldn't pause" : "Couldn't resume");
+    }
+  }
+
   async function handleDelete(id) {
     const res = await fetch(`/api/subscriptions/${id}`, { method: "DELETE" });
     if (!res.ok) throw new Error(`Delete failed: ${res.status}`);
@@ -77,16 +95,25 @@ function Subscriptions() {
     setSubscriptions(await res.json());
   }
 
-  const monthlyTotal = subscriptions
+  // Paused subscriptions cost nothing, and aren't in the total count, until they're resumed.
+  const activeSubscriptions = subscriptions.filter((subscription) => !subscription.paused);
+  const pausedCount = subscriptions.length - activeSubscriptions.length;
+
+  const monthlyTotal = activeSubscriptions
     .filter((subscription) => subscription.billingCycle !== "year" && subscription.cost)
     .reduce((sum, subscription) => sum + Number(subscription.cost), 0);
 
-  const yearlyPayments = subscriptions
+  const yearlyPayments = activeSubscriptions
     .filter((subscription) => subscription.billingCycle === "year" && subscription.cost)
     .reduce((sum, subscription) => sum + Number(subscription.cost), 0);
   const yearlyTotal = monthlyTotal * 12 + yearlyPayments;
 
   const filters = useUrlFilters(subscriptions, [
+    {
+      key: "status",
+      label: "Status",
+      getValue: (subscription) => (subscription.paused ? "Paused" : "Active"),
+    },
     {
       key: "subscription",
       label: "Subscription",
@@ -114,11 +141,16 @@ function Subscriptions() {
     <div>
       <PageHeader
         title="Subscriptions"
-        count={loaded ? subscriptions.length : null}
+        count={loaded ? activeSubscriptions.length : null}
+        searchable={subscriptions.length > 0}
         search={search}
         onSearchChange={setSearch}
         filters={filters}
         stats={[
+          {
+            label: "Paused",
+            value: pausedCount,
+          },
           {
             label: "Monthly Total",
             value: monthlyTotal > 0 ? formatCurrency(monthlyTotal) : null,
@@ -146,6 +178,7 @@ function Subscriptions() {
             subscription={subscription}
             creditCards={creditCards}
             bankAccounts={bankAccounts}
+            onTogglePaused={() => handleTogglePaused(subscription)}
             onEdit={() => handleEdit(subscription)}
           />
         ))}

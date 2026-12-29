@@ -146,6 +146,14 @@ export const FileTextIcon = (props) => (
     </Icon>
 );
 
+export const PauseIcon = (props) => (
+    <Icon {...props}><rect width="4" height="16" x="6" y="4" rx="1" /><rect width="4" height="16" x="14" y="4" rx="1" /></Icon>
+);
+
+export const PlayIcon = (props) => (
+    <Icon {...props}><path d="m6 3 14 9-14 9Z" /></Icon>
+);
+
 export const ArrowLeftIcon = (props) => (
     <Icon {...props}><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></Icon>
 );
