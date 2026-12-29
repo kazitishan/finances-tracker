@@ -8,7 +8,7 @@ import PageHeader from "@/components/ui/PageHeader";
 import EmptyState from "@/components/ui/EmptyState";
 import { NoMatches } from "@/components/ui/SearchInput";
 import { daysUntil, formatCurrency, formatDaysUntil, matchesSearch, nextBusinessDaysAfter, nextInterestDate, nextOccurrence } from "@/lib/formUtils";
-import { isEstimated, nextPayday } from "@/lib/incomeStreams";
+import { isEstimated, nextPayday, split401k } from "@/lib/incomeStreams";
 import { allRecurringInvestments, investmentName, nextInvestmentDate } from "@/lib/recurringInvestments";
 import { getUserInfo } from "@/util/getUserInfo";
 import { itemName } from "@/lib/itemNames";
@@ -34,7 +34,7 @@ function buildPayments(cards, subscriptions, bankAccounts, loans, loanGroups, po
     href: "/budgeting",
     name: stream.name,
     image: "/income/suitcase.svg",
-    amount: stream.paycheckAmount && !isEstimated(stream) ? formatCurrency(stream.paycheckAmount) : null,
+    amount: stream.paycheckAmount && !isEstimated(stream) ? formatCurrency(split401k(stream, Number(stream.paycheckAmount)).takeHome) : null,
     date: nextPayday(stream),
   }));
 

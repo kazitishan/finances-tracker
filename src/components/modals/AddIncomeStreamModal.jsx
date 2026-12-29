@@ -4,8 +4,8 @@ import { useState } from "react";
 import Dropdown from "@/components/dropdowns/Dropdown";
 import { useToast } from "@/components/ToastProvider";
 import Modal from "@/components/ui/Modal";
-import { dueDates, inputClasses, onlyDecimal } from "@/lib/formUtils";
-import { emptyIncomeStream, incomeFrequencies, isEstimated, isPayday } from "@/lib/incomeStreams";
+import { dueDates, formatCurrency, inputClasses, onlyDecimal, onlyPrice } from "@/lib/formUtils";
+import { emptyIncomeStream, incomeFrequencies, isEstimated, isPayday, split401k } from "@/lib/incomeStreams";
 import { marketWeekdays, nextWeekdays, toDateString, withStartDate } from "@/lib/recurringInvestments";
 import AffixInput from "@/components/ui/AffixInput";
 import FormActions from "@/components/ui/FormActions";
@@ -73,7 +73,9 @@ function AddIncomeStreamModal({ isOpen, onClose, initialData, onSave, onDelete }
     const sameDayTwice = form.frequency === "twice-monthly" && form.dayOfMonth && form.dayOfMonth === form.secondDayOfMonth;
     const estimated = isEstimated(form);
     const amount = estimated ? form.monthlyEstimate : form.paycheckAmount;
-    const canSave = form.name.trim() !== "" && Number(amount) > 0 && !sameDayTwice;
+    const over100 = Number(form.contribution401k) > 100 || Number(form.match401k) > 100;
+    const canSave = form.name.trim() !== "" && Number(amount) > 0 && !sameDayTwice && !over100;
+    const { contribution, match, takeHome } = split401k(form, Number(amount) || 0);
 
     return (
         <Modal title={initialData ? "Edit Income Stream" : "Add Income Stream"} onClose={requestClose}>
@@ -213,6 +215,44 @@ function AddIncomeStreamModal({ isOpen, onClose, initialData, onSave, onDelete }
                 </label>
 
                 <div className="flex flex-col gap-1">
+                    <div className="flex gap-4">
+                        <label className="flex flex-1 flex-col gap-1">
+                            <span className="field-label">401K Contribution</span>
+                            <AffixInput
+                                suffix="%"
+                                inputMode="decimal"
+                                placeholder="0"
+                                value={form.contribution401k}
+                                onChange={(e) => updateField("contribution401k", onlyPrice(e.target.value))}
+                            />
+                        </label>
+                        <label className="flex flex-1 flex-col gap-1">
+                            <span className="field-label">Employer Match Up To</span>
+                            <AffixInput
+                                suffix="%"
+                                inputMode="decimal"
+                                placeholder="0"
+                                value={form.match401k}
+                                onChange={(e) => updateField("match401k", onlyPrice(e.target.value))}
+                            />
+                        </label>
+                    </div>
+                    {over100 ? (
+                        <span className="field-error">Percentages can&apos;t be over 100</span>
+                    ) : contribution > 0 ? (
+                        <span className="field-hint">
+                            {`Each ${estimated ? "month" : "paycheck"}, you put in ${formatCurrency(contribution)}`}
+                            {match > 0 && ` and your employer adds ${formatCurrency(match)}`}
+                            {`. That leaves ${formatCurrency(takeHome)} of income. Enter the amount above as it is before your contribution.`}
+                        </span>
+                    ) : (
+                        <span className="field-hint">
+                            Optional, as percentages of your pay. Your contribution comes out of your income; the match doesn&apos;t.
+                        </span>
+                    )}
+                </div>
+
+                <div className="flex flex-col gap-1">
                     <span className="field-label">Payment Type</span>
                     <Dropdown
                         type="payment-type"
@@ -240,7 +280,7 @@ function AddIncomeStreamModal({ isOpen, onClose, initialData, onSave, onDelete }
                     onDelete={remove}
                     submitting={submitting}
                     disabled={!canSave}
-                    hint={canSave ? null : "Add a name and an amount to save."}
+                    hint={canSave ? null : over100 || sameDayTwice ? "Fix the error above to save." : "Add a name and an amount to save."}
                 />
             </div>
         </Modal>

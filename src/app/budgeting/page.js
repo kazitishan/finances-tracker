@@ -9,7 +9,7 @@ import { ArrowLeftIcon, ArrowUpRightIcon, CheckIcon, ChevronRightIcon, PencilIco
 import AffixInput from "@/components/ui/AffixInput";
 import PageHeader from "@/components/ui/PageHeader";
 import { formatCurrency, inputClasses, months, onlyDecimal } from "@/lib/formUtils";
-import { incomeFrequencies, isEstimated, nextPayday, paidInMonth } from "@/lib/incomeStreams";
+import { incomeFrequencies, isEstimated, nextPayday, paidInMonth, split401k, takeHomeInMonth } from "@/lib/incomeStreams";
 import { getBankAccounts } from "@/util/getBankAccounts";
 import { getUserInfo } from "@/util/getUserInfo";
 import { saveUserInfo } from "@/util/saveUserInfo";
@@ -197,6 +197,16 @@ function amountLabel(stream) {
     : `${formatCurrency(stream.paycheckAmount)} per paycheck`;
 }
 
+// "401K: $240.00 / mo · Employer match: $160.00 / mo", or null without a contribution.
+function label401k(stream) {
+  const { contribution, match } = split401k(stream, paidInMonth(stream));
+  if (contribution <= 0) return null;
+  return [
+    `401K: ${formatCurrency(contribution)} / mo`,
+    match > 0 && `Employer match: ${formatCurrency(match)} / mo`,
+  ].filter(Boolean).join(" · ");
+}
+
 // "Direct Deposit to Chase Checking", or just the payment type when there's no account to name.
 function paymentLabel(stream, bankAccounts) {
   const type = typeLabel(stream.paymentType, stream.otherPaymentType);
@@ -204,9 +214,9 @@ function paymentLabel(stream, bankAccounts) {
   return account ? `${type} to ${itemName("bank-accounts", account)}` : type;
 }
 
-// The income streams, each with what it pays this month. Adding and editing happen in AddIncomeStreamModal.
+// The income streams, each with what it pays this month after any 401K contribution. Adding and editing happen in AddIncomeStreamModal.
 function IncomeStreamList({ streams, bankAccounts, onAdd, onEdit }) {
-  const total = sum(streams.map((stream) => paidInMonth(stream)));
+  const total = sum(streams.map((stream) => takeHomeInMonth(stream)));
 
   return (
     <section className="card flex flex-col p-5">
@@ -227,8 +237,9 @@ function IncomeStreamList({ streams, bankAccounts, onAdd, onEdit }) {
                 <div className="truncate text-xs text-muted">
                   {[amountLabel(stream), paymentLabel(stream, bankAccounts)].filter(Boolean).join(" · ")}
                 </div>
+                {label401k(stream) && <div className="truncate text-xs text-muted">{label401k(stream)}</div>}
               </div>
-              <span className="tabular-nums">{formatCurrency(paidInMonth(stream))}</span>
+              <span className="tabular-nums">{formatCurrency(takeHomeInMonth(stream))}</span>
               <button type="button" onClick={() => onEdit(stream)} className="icon-btn" aria-label={`Edit ${stream.name}`}>
                 <PencilIcon size={14} />
               </button>
@@ -436,7 +447,7 @@ export default function BudgetingPage() {
     return updateList("income-streams", incomeStreams.filter((stream) => stream.id !== id));
   }
 
-  const income = sum(incomeStreams.map((stream) => paidInMonth(stream)));
+  const income = sum(incomeStreams.map((stream) => takeHomeInMonth(stream)));
   const accountSlices = CATEGORIES.map((category) => ({
     ...category,
     amount: sum(expenses[category.key].map((item) => item.amount)),

@@ -526,11 +526,13 @@ Each additional expense is a **one-key object** `{ "<name>": <monthly amount> }`
 | `amountType` | `"paycheck"` (default) for a fixed paycheck, `"estimate"` for income that varies. Streams saved before this field existed have none, which reads as `"paycheck"` |
 | `paycheckAmount` | decimal string, required for `"paycheck"`: what **one** paycheck pays, not the monthly total |
 | `monthlyEstimate` | decimal string, required for `"estimate"`: what the user expects to make in a month. It's one value used for every month until they change it |
+| `contribution401k` | decimal string, `0`–`100` or `""`: the percent of pay the user puts in a 401K. It's deducted from their income, so the amounts above are pay **before** it |
+| `match401k` | decimal string, `0`–`100` or `""`: the employer matches the contribution dollar for dollar, up to this percent of pay. Shown for information, never deducted or counted as income |
 | `paymentType` | `Direct Deposit`, `Check`, `Cash`, `Other`, or `""` |
 | `otherPaymentType` | free text, used when `paymentType === "Other"` |
 | `bankAccount` | **bank account `id`** the deposit goes to; only shown for Direct Deposit |
 
-The form can't be saved without a name and an amount above 0 (or with the same day picked twice for `twice-monthly`). The frequency and paydays are optional.
+The form can't be saved without a name and an amount above 0 (or with the same day picked twice for `twice-monthly`, or a 401K percentage over 100, which `isIncomeStream` also rejects). The frequency and paydays are optional.
 
 **Credit score** ([CreditScoreCard.jsx](src/components/CreditScoreCard.jsx), documented in [creditScores.js](src/lib/creditScores.js)). Like income streams, these live in `user-info` and are saved with `PUT /api/user-info`.
 
@@ -999,7 +1001,7 @@ Everything coming up, soonest first. It fetches every category with dates, plus 
 | Insurance | Insurance payment | same as subscription, using `premium` | `premium` |
 | Utility | Utility payment | same as subscription | `cost` |
 | Recurring investment | Recurring investment | `nextInvestmentDate()` | `amount` |
-| Income stream with a payday | Paycheck (suitcase picture, links to Budgeting) | `nextPayday()` | `paycheckAmount`; — for estimated income, since a monthly estimate says nothing about one payout |
+| Income stream with a payday | Paycheck (suitcase picture, links to Budgeting) | `nextPayday()` | `paycheckAmount` less the 401K contribution; — for estimated income, since a monthly estimate says nothing about one payout |
 | `credit-score-reminder` set | Reminder: "Enter your FICO score" (gauge icon, links to Credit Cards) | `nextScoreReminder()`: the next first or last day of a month (today included) **whose score hasn't been entered yet**, so entering this month's score early moves it to next month | — |
 | Always | Tax Day: "File your *<year before>* taxes" (file icon, links to [Taxes](#taxes-taxes)) | `nextTaxDay()` in [taxInfo.js](src/lib/taxInfo.js): April 15, moved to the next weekday when it falls on a weekend (`taxDay(year)`), this year's until it passes (today included), then next year's. Federal holidays such as D.C.'s Emancipation Day aren't accounted for | — |
 
@@ -1132,7 +1134,7 @@ The rules. A form is **listed** when the first column's data exists; its **condi
 
 Roth IRA and 401K accounts get none of the investment forms: what happens inside them isn't reported until money is taken out.
 
-The yearly income in the reasons is `yearlyIncome()`: `paidInMonth()` summed over the tax year's twelve months, as if paid all year at the current pay. Bank accounts have no balance and loan payments have no dates, so 1099-INT and 1098-E can't be more than "maybe". Sales and dividends aren't tracked at all, so every investment form is "maybe".
+The yearly income in the reasons is `yearlyIncome()`: `paidInMonth()` summed over the tax year's twelve months, as if paid all year at the current pay, before any 401K contribution. Bank accounts have no balance and loan payments have no dates, so 1099-INT and 1098-E can't be more than "maybe". Sales and dividends aren't tracked at all, so every investment form is "maybe".
 
 ### FIRE Flowchart: `/fire`
 
@@ -1168,7 +1170,7 @@ On success it toasts "Profile deleted" and `deleteProfile` signs out, so the app
 
 The title is "*<Current month>* Budgeting". It loads `user-info` and `getMonthlyExpenses()` (this month), and renders only its `PageHeader` title until both arrive. It also loads bank accounts, to name where direct deposits go.
 
-- **Income Streams** and **Additional Expenses** cards, stacked with Income Streams on top. Income streams are added, edited and deleted through [AddIncomeStreamModal](src/components/modals/AddIncomeStreamModal.jsx). Each stream is a bordered row (same `--border-strong` as `.field`, no picture) showing its type, "Biweekly · Next Paycheck: Wed, Nov 11" (or "No set schedule"), its paycheck or monthly estimate, how it's paid, and what it pays this month. Additional expenses are `name + $amount` rows added, removed and edited inline: the pencil turns a row into inputs, where Enter or the check saves and Escape or the X cancels. A row needs a name and an amount above 0, the same as adding one. Changes save immediately, **optimistically**, and roll back with a "Couldn't save" toast on failure.
+- **Income Streams** and **Additional Expenses** cards, stacked with Income Streams on top. Income streams are added, edited and deleted through [AddIncomeStreamModal](src/components/modals/AddIncomeStreamModal.jsx). Each stream is a bordered row (same `--border-strong` as `.field`, no picture) showing its type, "Biweekly · Next Paycheck: Wed, Nov 11" (or "No set schedule"), its paycheck or monthly estimate, how it's paid, its 401K contribution and employer match this month (if it has a contribution), and what it pays this month after the contribution. Additional expenses are `name + $amount` rows added, removed and edited inline: the pencil turns a row into inputs, where Enter or the check saves and Escape or the X cancels. A row needs a name and an amount above 0, the same as adding one. Changes save immediately, **optimistically**, and roll back with a "Couldn't save" toast on failure.
 - **From Your Accounts**: this month's per-item costs, grouped by Subscriptions, Loans, Insurance, Investments, Utilities and Annual Fees, each with a link to its page. A category only appears if it has at least one item costing something this month, and the whole card is hidden when none do.
 - **Donut chart** (hand-rolled SVG, `Donut` component) plus legend and stat tiles (Income, Spending, Net Cash Flow, which is green when positive and red and negative when spending is more than income).
 - **Opening a category on the chart.** The account categories (Subscriptions, Loans, Insurance, Investments, Utilities, Annual Fees) are `drillable`: clicking their slice, or their legend row (a button with a › chevron), sets `openCategory`. The ring then shows that category's items from `getMonthlyExpenses()` as shares of the category total, in list order; the tiles become **Total**, **Items** and **Share of Income** (or Spending); the center shows the category total and its share of income, or the hovered item and its share of the category. A header row above has **← All spending** (back to the full budget), the category's swatch and name, and a ↗ link to its page. Additional expenses and Net Cash Flow are single amounts, so they don't open. Items take `ITEM_COLORS` (the categories' colors, then `ADDITIONAL_COLORS`, the same order as the full chart), so neighbors stay distinguishable. Switching views fades the chart in again (keyed wrapper) and clears the hover.
@@ -1176,7 +1178,7 @@ The title is "*<Current month>* Budgeting". It loads `user-info` and `getMonthly
 Calculation:
 
 ```
-income    = Σ paidInMonth(income stream)        // monthly estimate, or paycheck × paydays this month
+income    = Σ takeHomeInMonth(income stream)    // monthly estimate, or paycheck × paydays this month, less the 401K contribution
 spending  = Σ subscriptions + loans + insurance + investments + utilities + annual fees (this month)  +  Σ additional expenses
 leftOver  = income − spending
 slices    = [Subscriptions, Loans, Insurance, Investments, Utilities, Annual Fees, …additional, Net Cash Flow (if > 0)]  (zero slices hidden)
@@ -1241,7 +1243,9 @@ Paydays are **not** moved for weekends or holidays: a stream set to the 15th pay
 
 - `dayOfMonth` can be `"last"`, meaning the last day of that month.
 - `nextPayday(stream)` returns `null` if the schedule is incomplete, which drops it from Home.
-- `paidInMonth(stream, date)` is `monthlyEstimate` for estimated income, otherwise `paycheckAmount × (number of paydays in that calendar month)`. A biweekly stream pays 2 or 3 paychecks depending on the month.
+- `paidInMonth(stream, date)` is `monthlyEstimate` for estimated income, otherwise `paycheckAmount × (number of paydays in that calendar month)`. A biweekly stream pays 2 or 3 paychecks depending on the month. It's **before** any 401K contribution, which is what the Taxes page uses.
+- `split401k(stream, pay)` splits one paycheck or a month's pay into `{ contribution, match, takeHome }`: `contribution = pay × contribution401k%`, `match = pay × min(contribution401k, match401k)%`, `takeHome = pay − contribution`. The IRS yearly limit isn't applied.
+- `takeHomeInMonth(stream, date)` is the `takeHome` of `paidInMonth`, and is what Budgeting counts as income. The contribution isn't also a spending slice. A recurring investment on a 401K account still counts as spending, so entering the same contribution in both places deducts it twice.
 - **A fixed paycheck with no payday filled in uses `TYPICAL_PAYCHECKS`** instead of counting: weekly × 4, biweekly × 2, twice-monthly × 2, monthly × 1, and no frequency × 1. That's how migrated streams keep their amount.
 
 ### Monthly cost rules (Budgeting, via [getMonthlyExpenses.js](src/util/getMonthlyExpenses.js))

@@ -226,11 +226,17 @@ function writeInfo(info) {
     fs.writeFileSync(file, JSON.stringify(withUserInfoFirst(info), null, 2) + "\n");
 }
 
+// A percent from 0 to 100, or empty.
+function isPercent(value) {
+    return Number(value) >= 0 && Number(value) <= 100;
+}
+
 function isIncomeStream(entry) {
     return Boolean(entry) && typeof entry === "object" && !Array.isArray(entry)
         && typeof entry.id === "string" && entry.id !== ""
         && typeof entry.name === "string" && entry.name.trim() !== ""
-        && Number(entry.paycheckAmount) >= 0 && Number(entry.monthlyEstimate ?? 0) >= 0;
+        && Number(entry.paycheckAmount) >= 0 && Number(entry.monthlyEstimate ?? 0) >= 0
+        && isPercent(entry.contribution401k ?? 0) && isPercent(entry.match401k ?? 0);
 }
 
 // Old-style entries are allowed so an older download can be imported; readInfo() migrates them.
