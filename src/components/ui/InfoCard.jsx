@@ -7,23 +7,24 @@ import { ArrowUpRightIcon, ChevronDownIcon, PencilIcon } from "@/components/ui/i
 // Header layout shared by every card: subtitle for identifying details, tags for categories
 // (strings, or { label, tone: "danger" } for warnings), and an optional `stat` ({ label, value, caption, lines }) for the single key figure,
 // shown in the header and again on its own line when expanded. `lines` ([{ label, value }]) add up to it, and are shown above it when expanded.
-function InfoCard({ image, imageAlt, title, subtitle, tags = [], stat, link, onEdit, children }) {
+// `nested` makes it a compact row inside another card, with a line above it instead of a border around it.
+function InfoCard({ image, imageAlt, title, subtitle, tags = [], stat, link, nested = false, onEdit, children }) {
     const [expanded, setExpanded] = useState(false);
 
     return (
-        <div className="card">
+        <div className={nested ? "border-t border-[var(--border)]" : "card"}>
             <div
-                className="flex items-center gap-3 p-4 cursor-pointer"
+                className={`flex items-center gap-3 px-4 cursor-pointer ${nested ? "py-2.5 transition-colors duration-100 hover:bg-[var(--surface-hover)]" : "py-4"}`}
                 onClick={() => setExpanded((prev) => !prev)}
             >
-                <div className="logo-tile">
+                <div className={nested ? "mx-1 logo-tile h-8 w-8 rounded-lg" : "logo-tile"}>
                     {image && (
                         <Image src={image} alt={imageAlt || ""} width={40} height={40} className="h-full w-full object-cover" />
                     )}
                 </div>
                 <div className="flex-1 min-w-0">
-                    <div className="font-medium truncate">{title}</div>
-                    <div className="text-sm text-muted truncate">{subtitle || "—"}</div>
+                    <div className={`font-medium truncate${nested ? " text-sm" : ""}`}>{title}</div>
+                    <div className={`${nested ? "text-xs" : "text-sm"} text-muted truncate`}>{subtitle || "—"}</div>
                     {tags.length > 0 && (
                         <div className="flex flex-wrap gap-1.5 mt-1.5">
                             {tags.map((tag, index) =>
@@ -36,13 +37,26 @@ function InfoCard({ image, imageAlt, title, subtitle, tags = [], stat, link, onE
                         </div>
                     )}
                 </div>
+                {/* In a row the link is only an icon, before the stat so amounts line up from row to row. */}
+                {link && nested && (
+                    <a
+                        href={link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="icon-btn shrink-0"
+                        aria-label={`Open ${title}`}
+                    >
+                        <ArrowUpRightIcon size={14} />
+                    </a>
+                )}
                 {stat?.value && (
                     <div className="key-stat">
-                        <div className="key-stat-value">{stat.value}</div>
+                        <div className={nested ? "text-sm font-medium tabular-nums" : "key-stat-value"}>{stat.value}</div>
                         {stat.caption && <div className="key-stat-label">{stat.caption}</div>}
                     </div>
                 )}
-                {link && (
+                {link && !nested && (
                     <a
                         href={link}
                         target="_blank"

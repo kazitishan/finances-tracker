@@ -1,50 +1,133 @@
 "use client";
 
-import { formatCurrency, ordinal } from "@/lib/formUtils";
-import InfoCard from "@/components/ui/InfoCard";
-import DetailRow from "@/components/ui/DetailRow";
+import { useState } from "react";
+import Image from "next/image";
+import { formatCurrency, maskLast4, ordinal } from "@/lib/formUtils";
 import { NotesSection } from "@/components/ui/DetailSection";
-import { amountRemaining, estimatedInterest, LoanPaymentMethod } from "@/components/info/LoanInfo";
+import { ChevronDownIcon, PencilIcon } from "@/components/ui/icons";
+import LoanInfo, { amountRemaining, estimatedInterest } from "@/components/info/LoanInfo";
 import { itemName } from "@/lib/itemNames";
 import { imageOf } from "@/lib/logos";
 
-// A loan group's card: its loans' amounts remaining added up, and the one payment that goes toward all of them.
-// `loans` are the group's loans; the Loans page shows their own cards under this one. `bankAccounts` are the
-// user's, to show the payment method.
-function LoanGroupInfo({ group, loans, bankAccounts = [], onEdit }) {
+// Adds up `amounts`, leaving out nulls (loans the figure isn't known for). Null if none are known.
+function totalOf(amounts) {
+    const known = amounts.filter((amount) => amount !== null);
+    return known.length > 0 ? known.reduce((sum, amount) => sum + amount, 0) : null;
+}
+
+function Fact({ label, value, detail }) {
+    return (
+        <div className="min-w-0">
+            <dt className="text-xs text-muted">{label}</dt>
+            <dd className="truncate text-sm font-medium tabular-nums" title={value}>
+                {value}
+                {detail && <span className="font-normal text-muted"> {detail}</span>}
+            </dd>
+        </div>
+    );
+}
+
+// A loan group as one card: its loans' total remaining, the one payment that goes toward all of them, and each loan
+// as a row that opens for its details. The header hides and shows the rows. `loans` are all the group's loans and
+// `shownLoans` the ones the page's search and filters leave. `bankAccounts` are the user's, to name the payment method.
+function LoanGroupInfo({ group, loans, shownLoans, bankAccounts = [], onEdit, onEditLoan }) {
+    const [expanded, setExpanded] = useState(true);
+
+    const name = itemName("loan-groups", group);
     const providers = [...new Set(loans.map((loan) => loan.provider).filter(Boolean))];
-    const subtitle = [`${loans.length} ${loans.length === 1 ? "loan" : "loans"}`, ...providers].join(" · ");
+    const image = imageOf(loans);
+    const remaining = totalOf(loans.map(amountRemaining));
+    const interest = totalOf(loans.map(estimatedInterest));
+    const account = bankAccounts.find((account) => account.id === group.paymentMethod);
+    const hiddenCount = loans.length - shownLoans.length;
 
-    // Loans with no amount loaned have no amount remaining, so they're left out of the total.
-    const withRemaining = loans
-        .map((loan) => ({ loan, remaining: amountRemaining(loan) }))
-        .filter(({ remaining }) => remaining !== null);
-    const remainingStat = withRemaining.length > 0 && {
-        label: "Amount Remaining",
-        value: formatCurrency(withRemaining.reduce((sum, { remaining }) => sum + remaining, 0)),
-        caption: "remaining",
-        lines: withRemaining.map(({ loan, remaining }) => ({ label: itemName("loans", loan), value: formatCurrency(remaining) })),
-    };
-
-    const interests = loans.map(estimatedInterest).filter((interest) => interest !== null);
-    const interest = interests.length > 0 ? interests.reduce((sum, value) => sum + value, 0) : null;
+    const facts = [
+        group.monthlyPayment && { label: "Monthly payment", value: formatCurrency(group.monthlyPayment) },
+        group.paymentDay && { label: "Due", value: `${ordinal(Number(group.paymentDay))} of every month` },
+        account && {
+            label: "Paid from",
+            value: itemName("bank-accounts", account),
+            detail: account.accountNumber && maskLast4(account.accountNumber),
+        },
+        interest !== null && { label: "Estimated interest", value: formatCurrency(interest), detail: "so far" },
+    ].filter(Boolean);
 
     return (
-        <InfoCard
-            image={imageOf(loans)}
-            imageAlt={providers[0]}
-            title={itemName("loan-groups", group)}
-            subtitle={subtitle}
-            tags={["Group"]}
-            stat={remainingStat}
-            onEdit={onEdit}
-        >
-            <DetailRow label="Monthly Payment" value={group.monthlyPayment ? `${formatCurrency(group.monthlyPayment)} / mo` : null} />
-            <DetailRow label="Payments Due" value={group.paymentDay ? `${ordinal(Number(group.paymentDay))} of every month` : null} />
-            <DetailRow label="Estimated Interest" value={interest !== null ? `${formatCurrency(interest)} so far` : null} />
-            <LoanPaymentMethod paymentMethod={group.paymentMethod} bankAccounts={bankAccounts} />
-            <NotesSection notes={group.notes} />
-        </InfoCard>
+        <section className="card overflow-hidden" aria-label={name}>
+            <div className="flex cursor-pointer items-center gap-3 p-4" onClick={() => setExpanded((prev) => !prev)}>
+                <div className="logo-tile">
+                    {image && <Image src={image} alt={providers[0] || ""} width={40} height={40} className="h-full w-full object-cover" />}
+                </div>
+                <div className="min-w-0 flex-1">
+                    <h2 className="truncate font-semibold">{name}</h2>
+                    <div className="truncate text-sm text-muted">
+                        {[`${loans.length} ${loans.length === 1 ? "loan" : "loans"}`, ...providers].join(" · ")}
+                    </div>
+                </div>
+                {remaining !== null && (
+                    <div className="key-stat">
+                        <div className="key-stat-value text-lg">{formatCurrency(remaining)}</div>
+                        <div className="key-stat-label">total remaining</div>
+                    </div>
+                )}
+                <button
+                    type="button"
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        onEdit();
+                    }}
+                    className="icon-btn shrink-0"
+                    aria-label={`Edit ${name}`}
+                >
+                    <PencilIcon size={15} />
+                </button>
+                <button
+                    type="button"
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        setExpanded((prev) => !prev);
+                    }}
+                    className="icon-btn shrink-0"
+                    aria-label={`Toggle loans in ${name}`}
+                    aria-expanded={expanded}
+                >
+                    <span
+                        className="block transition-transform duration-200"
+                        style={{ transform: expanded ? "rotate(180deg)" : "none" }}
+                    >
+                        <ChevronDownIcon />
+                    </span>
+                </button>
+            </div>
+
+            {facts.length > 0 && (
+                <dl className="mx-4 mb-4 grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl bg-[var(--surface-hover)] px-4 py-3 sm:flex sm:justify-between">
+                    {facts.map((fact) => (
+                        <Fact key={fact.label} {...fact} />
+                    ))}
+                </dl>
+            )}
+
+            <div className="expand" data-open={expanded}>
+                <div inert={!expanded}>
+                    {shownLoans.map((loan) => (
+                        <LoanInfo key={loan.id} loan={loan} group={group} onEdit={() => onEditLoan(loan)} />
+                    ))}
+                    {(loans.length === 0 || hiddenCount > 0) && (
+                        <p className="border-t border-[var(--border)] px-4 py-3 text-sm text-muted">
+                            {loans.length === 0
+                                ? "No loans in this group yet. Edit it to add some."
+                                : `${hiddenCount} more ${hiddenCount === 1 ? "loan doesn't" : "loans don't"} match`}
+                        </p>
+                    )}
+                    {group.notes && (
+                        <div className="border-t border-[var(--border)] p-4">
+                            <NotesSection notes={group.notes} />
+                        </div>
+                    )}
+                </div>
+            </div>
+        </section>
     );
 }
 

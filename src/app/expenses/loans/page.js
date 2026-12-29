@@ -168,23 +168,16 @@ function Loans() {
       {loans.length > 0 && filteredLoans.length === 0 && visibleGroups.length === 0 && <NoMatches query={search} />}
 
       <div className="flex flex-col gap-3">
-        {/* Each group's card, with its loans indented under it */}
         {visibleGroups.map(({ group, loans: shown }) => (
-          <div key={group.id} className="flex flex-col gap-2">
-            <LoanGroupInfo
-              group={group}
-              loans={allGroupLoans.get(group.id)}
-              bankAccounts={bankAccounts}
-              onEdit={() => handleEditGroup(group)}
-            />
-            {shown.length > 0 && (
-              <div className="ml-5 flex flex-col gap-2 border-l-2 border-[var(--border)] pl-3">
-                {shown.map((loan) => (
-                  <LoanInfo key={loan.id} loan={loan} group={group} bankAccounts={bankAccounts} onEdit={() => handleEdit(loan)} />
-                ))}
-              </div>
-            )}
-          </div>
+          <LoanGroupInfo
+            key={group.id}
+            group={group}
+            loans={allGroupLoans.get(group.id)}
+            shownLoans={shown}
+            bankAccounts={bankAccounts}
+            onEdit={() => handleEditGroup(group)}
+            onEditLoan={handleEdit}
+          />
         ))}
 
         {ungrouped.map((loan) => (

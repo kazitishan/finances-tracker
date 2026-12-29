@@ -49,8 +49,7 @@ export function estimatedInterest(loan) {
 }
 
 // The "Payment Method" box for the bank account `paymentMethod` (a bank account id) names, if it still exists.
-// Also used by the loan group card.
-export function LoanPaymentMethod({ paymentMethod, bankAccounts }) {
+function LoanPaymentMethod({ paymentMethod, bankAccounts }) {
     const account = bankAccounts.find((account) => account.id === paymentMethod);
     if (!account) return null;
     return (
@@ -89,8 +88,8 @@ function DisbursementsSection({ disbursements }) {
     );
 }
 
-// `group` is the loan group it's paid through, if any; then the group's payment stands in for the loan's own,
-// and the group's card shows its payment method. `bankAccounts` are the user's, to show the payment method.
+// `group` is the loan group it's paid through, if any. Then it's a row inside the group's card, which shows the one
+// payment and payment method that stand in for the loan's own. `bankAccounts` are the user's, to show the payment method.
 function LoanInfo({ loan, group, bankAccounts = [], onEdit }) {
     const typeName = typeLabel(loan.type, loan.otherType);
     const subsidyName = isFederalStudentLoan(loan) ? SUBSIDY_LABELS[loan.subsidy] : null;
@@ -100,7 +99,7 @@ function LoanInfo({ loan, group, bankAccounts = [], onEdit }) {
     const remainingStat = remaining !== null && {
         label: "Amount Remaining",
         value: formatCurrency(remaining),
-        caption: "remaining",
+        caption: group ? null : "remaining",
         lines: [
             { label: "Amount Loaned", value: formatCurrency(loan.amountLoaned) },
             { label: "Interest Amount", value: `+ ${formatCurrency(loan.interestAmount || 0)}` },
@@ -113,8 +112,9 @@ function LoanInfo({ loan, group, bankAccounts = [], onEdit }) {
             image={loan.img}
             imageAlt={loan.provider}
             title={itemName("loans", loan)}
-            subtitle={loan.provider}
-            tags={[typeName, subsidyName].filter(Boolean)}
+            subtitle={group ? [typeName, subsidyName].filter(Boolean).join(" · ") : loan.provider}
+            tags={group ? [] : [typeName, subsidyName].filter(Boolean)}
+            nested={Boolean(group)}
             stat={remainingStat}
             link={loan.link}
             onEdit={onEdit}
@@ -131,19 +131,13 @@ function LoanInfo({ loan, group, bankAccounts = [], onEdit }) {
             {/* With no amount loaned there's no key stat to show these in. */}
             {!remainingStat && <DetailRow label="Interest Amount" value={formatAmount(loan.interestAmount)} />}
             {!remainingStat && <DetailRow label="Amount Paid" value={formatAmount(loan.amountPaid)} />}
-            {group ? (
-                <DetailRow
-                    label="Paid With"
-                    value={[itemName("loan-groups", group), group.monthlyPayment && `${formatCurrency(group.monthlyPayment)} / mo`].filter(Boolean).join(" · ")}
-                />
-            ) : (
+            {!group && (
                 <>
                     <DetailRow label="Monthly Payment" value={loan.monthlyPayment ? `${formatCurrency(loan.monthlyPayment)} / mo` : null} />
                     <DetailRow label="Payments Due" value={loan.paymentDay ? `${ordinal(Number(loan.paymentDay))} of every month` : null} />
+                    <LoanPaymentMethod paymentMethod={loan.paymentMethod} bankAccounts={bankAccounts} />
                 </>
             )}
-
-            {!group && <LoanPaymentMethod paymentMethod={loan.paymentMethod} bankAccounts={bankAccounts} />}
             <DisbursementsSection disbursements={loan.disbursements || []} />
             <NotesSection notes={loan.notes} />
         </InfoCard>
