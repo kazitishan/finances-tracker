@@ -1283,7 +1283,7 @@ Placeholders are generated from the type: "Select a bank", "Search loan provider
 
 **`LogoDropdown`** is a searchable button-plus-panel. Options are `{ name, image?, value?, detail?, keywords? }`; the search matches `name` and `keywords`. It closes on an outside click and autofocuses its search box.
 
-**`TypeDropdown`** is a simple list. It exports `typeLabel(type, otherType)`, which returns `otherType` for Other.
+**`TypeDropdown`** is a simple list. The types in Dropdown.jsx's `searchableTypes` (`subscription-type`, `loan-type`, `insurance-type`, `utility-type` and `expense-category`) also get a search box (`searchable`), with **Other** always last in the list, as in `LogoDropdown`: it shows *Other · "search text"*, and picking it fills in `otherValue` with that text. It exports `typeLabel(type, otherType)`, which returns `otherType` for Other.
 
 ### Info cards: [src/components/info/](src/components/info/)
 

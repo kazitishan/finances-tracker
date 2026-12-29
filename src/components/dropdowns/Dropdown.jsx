@@ -39,6 +39,9 @@ const typesByType = {
     ],
 };
 
+// Type lists with a search box.
+const searchableTypes = ["subscription-type", "loan-type", "insurance-type", "utility-type", "expense-category"];
+
 const optionsByType = {
     bank: banks,
     broker: brokers,
@@ -52,11 +55,12 @@ function placeholders(type) {
     const label = type.replaceAll("-", " ");
     // "u" is left out for "a utility type".
     const article = /^[aeio]/.test(label) ? "an" : "a";
+    const plural = label.endsWith("y") ? `${label.slice(0, -1)}ies` : `${label}s`;
     return {
         placeholder: `Select ${article} ${label}`,
-        searchPlaceholder: `Search ${label}s...`,
+        searchPlaceholder: `Search ${plural}...`,
         namePlaceholder: `Enter ${label} name`,
-        emptyText: `No ${label}s found`,
+        emptyText: `No ${plural} found`,
     };
 }
 
@@ -98,6 +102,8 @@ function Dropdown({ type, value, onChange, customLogo, onCustomLogoChange, other
                 onOtherChange={onOtherChange}
                 placeholder={placeholders(type).placeholder}
                 otherPlaceholder={`Enter ${type.replaceAll("-", " ")}`}
+                searchable={searchableTypes.includes(type)}
+                searchPlaceholder={placeholders(type).searchPlaceholder}
             />
         );
     }
