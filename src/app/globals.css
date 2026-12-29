@@ -365,6 +365,12 @@ body {
   .expand[data-open="true"] { grid-template-rows: 1fr; }
   .expand > div { overflow: hidden; }
 
+  /* The buttons that change a card's item, in its header while it's expanded */
+  .card-actions {
+    @apply flex shrink-0 items-center gap-3;
+    animation: fade-in 0.2s ease-out;
+  }
+
   .detail-row {
     @apply flex justify-between items-center gap-4 text-sm py-1.5;
   }

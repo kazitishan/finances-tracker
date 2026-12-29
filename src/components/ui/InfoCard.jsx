@@ -9,6 +9,7 @@ import { linkHref } from "@/lib/formUtils";
 // (strings, or { label, tone: "danger" } for warnings), and an optional `stat` ({ label, value, caption, lines }) for the single key figure,
 // shown in the header and again on its own line when expanded. `lines` ([{ label, value }]) add up to it, and are shown above it when expanded.
 // `muted` greys the card out, for an item that isn't in use now; `action` is an extra button, before Edit.
+// Edit and `action` show only while the card is expanded.
 // `nested` makes it a compact row inside another card, with a line above it instead of a border around it.
 function InfoCard({ image, imageAlt, title, subtitle, tags = [], stat, link, nested = false, muted = false, action, onEdit, children }) {
     const [expanded, setExpanded] = useState(false);
@@ -73,18 +74,22 @@ function InfoCard({ image, imageAlt, title, subtitle, tags = [], stat, link, nes
                         <ArrowUpRightIcon size={12} />
                     </a>
                 )}
-                {action}
-                <button
-                    type="button"
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        onEdit();
-                    }}
-                    className="icon-btn shrink-0"
-                    aria-label={`Edit ${title}`}
-                >
-                    <PencilIcon size={15} />
-                </button>
+                {expanded && (
+                    <div className="card-actions">
+                        {action}
+                        <button
+                            type="button"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onEdit();
+                            }}
+                            className="icon-btn shrink-0"
+                            aria-label={`Edit ${title}`}
+                        >
+                            <PencilIcon size={15} />
+                        </button>
+                    </div>
+                )}
                 <button
                     type="button"
                     onClick={(e) => {
