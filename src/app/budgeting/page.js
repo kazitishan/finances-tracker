@@ -247,8 +247,8 @@ function IncomeStreamList({ streams, bankAccounts, onAdd, onEdit }) {
           ))}
         </ul>
       ) : (
-        <p className="mt-3 rounded-lg border border-dashed border-[var(--border-strong)] px-3 py-4 text-center text-sm text-muted">
-          Add a job or other income source
+        <p className="mt-3 empty-note">
+          No income streams yet.
         </p>
       )}
 
@@ -267,8 +267,6 @@ function AmountInput({ value, onChange }) {
     <AffixInput
       prefix="$"
       className="w-28 shrink-0"
-      inputMode="decimal"
-      placeholder="0.00"
       aria-label="Monthly amount"
       value={value}
       onChange={(e) => onChange(onlyDecimal(e.target.value))}
@@ -367,7 +365,7 @@ function AmountList({ title, entries, emptyText, namePlaceholder, onAdd, onEdit,
           })}
         </ul>
       ) : (
-        <p className="mt-3 rounded-lg border border-dashed border-[var(--border-strong)] px-3 py-4 text-center text-sm text-muted">
+        <p className="mt-3 empty-note">
           {emptyText}
         </p>
       )}
@@ -538,7 +536,7 @@ export default function BudgetingPage() {
 
   const legendBelowChart = chart.slices.length > MAX_LEGEND_ROWS_BESIDE_CHART;
   const legend = (
-    <ul className={legendBelowChart ? "mt-6 grid gap-x-6 sm:grid-cols-2" : "mt-4"}>
+    <ul className={legendBelowChart ? "mt-6 grid grid-cols-2 gap-x-6" : "mt-4"}>
       {chart.slices.map((row) => (
         <LegendRow
           key={row.key}
@@ -557,7 +555,7 @@ export default function BudgetingPage() {
     <div>
       {header}
 
-      <section className="card mb-4 p-6">
+      <section className="card mb-6 p-5">
         {opened && (
           <div className="mb-5 flex items-center gap-3">
             <button type="button" onClick={() => openChartCategory(null)} className="btn btn-secondary px-2.5 py-1.5">
@@ -575,7 +573,7 @@ export default function BudgetingPage() {
         )}
 
         <div key={opened?.key ?? "all"} className="animate-[fade-in_0.2s_ease-out]">
-          <div className="flex flex-col items-center gap-8 md:flex-row md:items-center">
+          <div className="flex items-center gap-8">
             <Donut slices={chart.slices} total={chart.total} hovered={hovered} onHover={setHovered} onSelect={openChartCategory}>
               <div className="max-w-full truncate text-xs text-muted">{center.label}</div>
               <div className={`text-2xl font-semibold tracking-tight ${TONE_CLASSES[center.tone] ?? ""}`}>
@@ -599,7 +597,7 @@ export default function BudgetingPage() {
         </div>
       </section>
 
-      <div className="mb-4 flex flex-col gap-4">
+      <div className="mb-6 flex flex-col gap-6">
         <IncomeStreamList
           streams={incomeStreams}
           bankAccounts={bankAccounts}
@@ -609,7 +607,7 @@ export default function BudgetingPage() {
         <AmountList
           title="Additional Expenses"
           entries={additionalExpenses}
-          emptyText="Nothing added yet."
+          emptyText="No additional expenses yet."
           namePlaceholder="e.g. Rent"
           onAdd={(entry) => updateList("additional-expenses", [...additionalExpenses, entry])}
           onEdit={(index, entry) => updateList("additional-expenses", additionalExpenses.map((existing, i) => (i === index ? entry : existing)))}
@@ -620,7 +618,7 @@ export default function BudgetingPage() {
       {accountCategories.length > 0 && (
         <section className="card p-5">
           <h2 className="font-semibold">From Your Accounts</h2>
-          <div className="mt-4 grid gap-5 md:grid-cols-2">
+          <div className="mt-4 grid grid-cols-2 gap-5">
             {accountCategories.map((category) => (
               <div key={category.key} className="min-w-0">
                 <div className="flex items-center gap-2 text-sm font-medium">

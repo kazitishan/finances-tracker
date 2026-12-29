@@ -37,7 +37,6 @@ function CountField({ label, value, onChange, hint }) {
             <span className="field-label">{label}</span>
             <input
                 type="text"
-                inputMode="numeric"
                 className={inputClasses}
                 placeholder="0"
                 value={value}
@@ -93,7 +92,7 @@ function TaxInfoCard({ taxInfo: saved, onSaved }) {
                 <div className="text-sm text-muted">Used to predict the forms below. Save to update them.</div>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-4">
                 <ChoiceField
                     label="Filing Status"
                     value={form.filingStatus}

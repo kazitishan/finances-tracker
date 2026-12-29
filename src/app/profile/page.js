@@ -79,7 +79,7 @@ export default function ProfilePage() {
       {profile && (
         <div className="card mt-6 flex items-center justify-between gap-4 p-5">
           <div>
-            <div id="fire-label" className="font-medium">FIRE Page</div>
+            <h2 id="fire-label" className="font-semibold">FIRE Page</h2>
             <div id="fire-description" className="text-sm text-muted">
               Shows the FIRE (financial independence, retire early) flowchart in the navigation bar. Turning it off keeps
               your progress.
@@ -103,7 +103,7 @@ export default function ProfilePage() {
       {profile && (
         <div className="card mt-6 flex items-center justify-between gap-4 p-5">
           <div>
-            <div className="font-medium">Delete Profile</div>
+            <h2 className="font-semibold">Delete Profile</h2>
             <div className="text-sm text-muted">Permanently deletes this profile and all of its data.</div>
           </div>
           <button type="button" onClick={() => setDeleting(true)} className="btn btn-danger shrink-0">

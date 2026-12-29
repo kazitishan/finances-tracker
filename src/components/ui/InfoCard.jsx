@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import { ArrowUpRightIcon, ChevronDownIcon, PencilIcon } from "@/components/ui/icons";
+import { linkHref } from "@/lib/formUtils";
 
 // Header layout shared by every card: subtitle for identifying details, tags for categories
 // (strings, or { label, tone: "danger" } for warnings), and an optional `stat` ({ label, value, caption, lines }) for the single key figure,
@@ -24,7 +25,10 @@ function InfoCard({ image, imageAlt, title, subtitle, tags = [], stat, link, nes
                 </div>
                 <div className="flex-1 min-w-0">
                     <div className={`font-medium truncate${nested ? " text-sm" : ""}`}>{title}</div>
-                    <div className={`${nested ? "text-xs" : "text-sm"} text-muted truncate`}>{subtitle || "—"}</div>
+                    {/* An unnamed item is titled by its provider, which is no use saying twice. */}
+                    {subtitle !== title && (
+                        <div className={`${nested ? "text-xs" : "text-sm"} text-muted truncate`}>{subtitle || "—"}</div>
+                    )}
                     {tags.length > 0 && (
                         <div className="flex flex-wrap gap-1.5 mt-1.5">
                             {tags.map((tag, index) =>
@@ -40,7 +44,7 @@ function InfoCard({ image, imageAlt, title, subtitle, tags = [], stat, link, nes
                 {/* In a row the link is only an icon, before the stat so amounts line up from row to row. */}
                 {link && nested && (
                     <a
-                        href={link}
+                        href={linkHref(link)}
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={(e) => e.stopPropagation()}
@@ -58,7 +62,7 @@ function InfoCard({ image, imageAlt, title, subtitle, tags = [], stat, link, nes
                 )}
                 {link && !nested && (
                     <a
-                        href={link}
+                        href={linkHref(link)}
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={(e) => e.stopPropagation()}
@@ -75,7 +79,7 @@ function InfoCard({ image, imageAlt, title, subtitle, tags = [], stat, link, nes
                         onEdit();
                     }}
                     className="icon-btn shrink-0"
-                    aria-label="Edit"
+                    aria-label={`Edit ${title}`}
                 >
                     <PencilIcon size={15} />
                 </button>

@@ -269,7 +269,7 @@ export default function FirePage() {
       <PageHeader title="FIRE Flowchart" />
       <EmptyState>
         The FIRE page is turned off. You can turn it on from your{" "}
-        <Link href="/profile" className="text-[var(--accent)] underline">Profile page</Link>.
+        <Link href="/profile" className="text-link">Profile page</Link>.
       </EmptyState>
     </div>
   );
@@ -360,7 +360,7 @@ function FireFlowchart() {
 function SectionProgress({ count, total }) {
   if (count === total) {
     return (
-      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-medium text-[var(--accent)]">
+      <span className="pill bg-[var(--accent-soft)] text-[var(--accent)]">
         <CheckIcon size={12} />
         All done
       </span>

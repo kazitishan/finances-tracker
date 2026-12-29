@@ -46,7 +46,7 @@ function DeleteProfileModal({ onClose }) {
                         className="btn btn-secondary"
                     >
                         <DownloadIcon size={14} />
-                        Press here to download the data
+                        Download Info
                     </a>
                     <div className="flex gap-2 mt-2">
                         <button type="button" onClick={onClose} className="btn btn-secondary flex-1 py-2.5">

@@ -110,6 +110,11 @@ export function onlyPrice(value) {
     return cents === undefined ? whole : `${whole || "0"}.${cents.slice(0, 2)}`;
 }
 
+// A link typed by hand as a full URL: "amazon.com" without a scheme would point back into the app.
+export function linkHref(link) {
+    return /^https?:\/\//i.test(link) ? link : `https://${link}`;
+}
+
 export function maskLast4(value) {
     if (!value) return "";
     if (value.length <= 4) return value;

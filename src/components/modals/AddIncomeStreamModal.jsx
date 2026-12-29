@@ -206,7 +206,6 @@ function AddIncomeStreamModal({ isOpen, onClose, initialData, onSave, onDelete }
                     <span className="field-label">{estimated ? "Estimated Monthly Income" : "Paycheck Amount"}</span>
                     <AffixInput
                         prefix="$"
-                        inputMode="decimal"
                         value={amount}
                         onChange={(e) => updateField(estimated ? "monthlyEstimate" : "paycheckAmount", onlyDecimal(e.target.value))}
                     />
@@ -220,8 +219,6 @@ function AddIncomeStreamModal({ isOpen, onClose, initialData, onSave, onDelete }
                             <span className="field-label">401K Contribution</span>
                             <AffixInput
                                 suffix="%"
-                                inputMode="decimal"
-                                placeholder="0"
                                 value={form.contribution401k}
                                 onChange={(e) => updateField("contribution401k", onlyPrice(e.target.value))}
                             />
@@ -230,8 +227,6 @@ function AddIncomeStreamModal({ isOpen, onClose, initialData, onSave, onDelete }
                             <span className="field-label">Employer Match Up To</span>
                             <AffixInput
                                 suffix="%"
-                                inputMode="decimal"
-                                placeholder="0"
                                 value={form.match401k}
                                 onChange={(e) => updateField("match401k", onlyPrice(e.target.value))}
                             />

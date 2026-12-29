@@ -42,14 +42,14 @@ function LoanGroupInfo({ group, loans, shownLoans, bankAccounts = [], onEdit, on
     const hiddenCount = loans.length - shownLoans.length;
 
     const facts = [
-        group.monthlyPayment && { label: "Monthly payment", value: formatCurrency(group.monthlyPayment) },
-        group.paymentDay && { label: "Due", value: `${ordinal(Number(group.paymentDay))} of every month` },
+        group.monthlyPayment && { label: "Monthly Payment", value: formatCurrency(group.monthlyPayment) },
+        group.paymentDay && { label: "Payments Due", value: `${ordinal(Number(group.paymentDay))} of every month` },
         account && {
-            label: "Paid from",
+            label: "Payment Method",
             value: itemName("bank-accounts", account),
             detail: account.accountNumber && maskLast4(account.accountNumber),
         },
-        interest !== null && { label: "Estimated interest", value: formatCurrency(interest), detail: "so far" },
+        interest !== null && { label: "Estimated Interest", value: formatCurrency(interest), detail: "so far" },
     ].filter(Boolean);
 
     return (
@@ -101,7 +101,7 @@ function LoanGroupInfo({ group, loans, shownLoans, bankAccounts = [], onEdit, on
             </div>
 
             {facts.length > 0 && (
-                <dl className="mx-4 mb-4 grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl bg-[var(--surface-hover)] px-4 py-3 sm:flex sm:justify-between">
+                <dl className="mx-4 mb-4 flex justify-between gap-4 rounded-xl bg-[var(--surface-hover)] px-4 py-3">
                     {facts.map((fact) => (
                         <Fact key={fact.label} {...fact} />
                     ))}

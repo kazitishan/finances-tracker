@@ -141,7 +141,6 @@ function AddLoanModal({ isOpen, onClose, itemId, initialData, group, onSaved, on
                     <span className="field-label">Amount Loaned</span>
                     <AffixInput
                         prefix="$"
-                        inputMode="decimal"
                         value={form.amountLoaned}
                         onChange={(e) => updateField("amountLoaned", onlyDecimal(e.target.value))}
                     />
@@ -151,7 +150,6 @@ function AddLoanModal({ isOpen, onClose, itemId, initialData, group, onSaved, on
                     <span className="field-label">Interest Rate</span>
                     <AffixInput
                         suffix="%"
-                        inputMode="decimal"
                         value={form.interestRate}
                         onChange={(e) => updateField("interestRate", onlyDecimal(e.target.value))}
                     />
@@ -161,7 +159,6 @@ function AddLoanModal({ isOpen, onClose, itemId, initialData, group, onSaved, on
                     <span className="field-label">Interest Amount</span>
                     <AffixInput
                         prefix="$"
-                        inputMode="decimal"
                         value={form.interestAmount}
                         onChange={(e) => updateField("interestAmount", onlyDecimal(e.target.value))}
                     />
@@ -171,7 +168,6 @@ function AddLoanModal({ isOpen, onClose, itemId, initialData, group, onSaved, on
                     <span className="field-label">Amount Paid</span>
                     <AffixInput
                         prefix="$"
-                        inputMode="decimal"
                         value={form.amountPaid}
                         onChange={(e) => updateField("amountPaid", onlyDecimal(e.target.value))}
                     />
@@ -193,7 +189,6 @@ function AddLoanModal({ isOpen, onClose, itemId, initialData, group, onSaved, on
                             <span className="field-label">Monthly Payment</span>
                             <AffixInput
                                 prefix="$"
-                                inputMode="decimal"
                                 value={form.monthlyPayment}
                                 onChange={(e) => updateField("monthlyPayment", onlyDecimal(e.target.value))}
                             />

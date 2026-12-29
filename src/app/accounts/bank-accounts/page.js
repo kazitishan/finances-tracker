@@ -66,7 +66,7 @@ function BankAccounts() {
   }
 
   const filters = useUrlFilters(accounts, [
-    { key: "type", label: "Account Type", getValue: (account) => account.type },
+    { key: "type", label: "Type", getValue: (account) => account.type },
     { key: "bank", label: "Bank", getValue: (account) => account.bank, getImage: (name, items) => imageOf(items) },
   ]);
 

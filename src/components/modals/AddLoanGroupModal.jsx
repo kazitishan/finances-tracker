@@ -110,7 +110,6 @@ function AddLoanGroupModal({ isOpen, onClose, itemId, initialData, loans, groups
                     <span className="field-label">Monthly Payment</span>
                     <AffixInput
                         prefix="$"
-                        inputMode="decimal"
                         value={form.monthlyPayment}
                         onChange={(e) => updateField("monthlyPayment", onlyDecimal(e.target.value))}
                     />

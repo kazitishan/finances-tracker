@@ -125,7 +125,6 @@ function AddBankAccountModal({ isOpen, onClose, itemId, initialData, onSaved, on
                     <span className="field-label">Routing Number</span>
                     <input
                         type="text"
-                        inputMode="numeric"
                         className={inputClasses}
                         value={form.routingNumber}
                         onChange={(e) => updateField("routingNumber", onlyDigits(e.target.value))}
@@ -136,7 +135,6 @@ function AddBankAccountModal({ isOpen, onClose, itemId, initialData, onSaved, on
                     <span className="field-label">Account Number</span>
                     <input
                         type="text"
-                        inputMode="numeric"
                         className={inputClasses}
                         value={groupFromRight(form.accountNumber)}
                         onChange={(e) => updateField("accountNumber", onlyDigits(e.target.value))}
@@ -148,7 +146,6 @@ function AddBankAccountModal({ isOpen, onClose, itemId, initialData, onSaved, on
                     <span className="field-label">APY</span>
                     <AffixInput
                         suffix="%"
-                        inputMode="decimal"
                         value={form.apy}
                         onChange={(e) => updateField("apy", onlyDecimal(e.target.value))}
                     />
@@ -188,7 +185,6 @@ function AddBankAccountModal({ isOpen, onClose, itemId, initialData, onSaved, on
                             <span className="field-label">Card Number</span>
                             <input
                                 type="text"
-                                inputMode="numeric"
                                 className={inputClasses}
                                 value={groupFromRight(form.cardNumber)}
                                 onChange={(e) => updateField("cardNumber", onlyDigits(e.target.value).slice(0, 16))}
@@ -204,7 +200,6 @@ function AddBankAccountModal({ isOpen, onClose, itemId, initialData, onSaved, on
                             <span className="field-label">CVC</span>
                             <input
                                 type="text"
-                                inputMode="numeric"
                                 maxLength={3}
                                 className={inputClasses}
                                 value={form.cvc}
@@ -220,7 +215,6 @@ function AddBankAccountModal({ isOpen, onClose, itemId, initialData, onSaved, on
                             <span className="field-label">PIN</span>
                             <input
                                 type="text"
-                                inputMode="numeric"
                                 maxLength={4}
                                 className={inputClasses}
                                 value={form.pin}

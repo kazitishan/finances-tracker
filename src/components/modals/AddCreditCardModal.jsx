@@ -101,41 +101,38 @@ function AddCreditCardModal({ isOpen, onClose, itemId, initialData, onSaved, onD
                     onPasswordChange={(value) => updateField("loginPassword", value)}
                 />
 
-                <div className="flex flex-col gap-1">
-                    <span className="field-label">Open Date</span>
-                    <div className="flex gap-4">
-                        <label className="flex flex-col gap-1 flex-1">
-                            <span className="field-hint">Month</span>
-                            <select
-                                className={inputClasses}
-                                value={form.openMonth}
-                                onChange={(e) => updateField("openMonth", e.target.value)}
-                            >
-                                <option value="">--</option>
-                                {months.map((month) => (
-                                    <option key={month.value} value={month.value}>
-                                        {month.value} - {month.label}
-                                    </option>
-                                ))}
-                            </select>
-                        </label>
+                <div className="flex gap-4">
+                    <label className="flex flex-col gap-1 flex-1">
+                        <span className="field-label">Open Month</span>
+                        <select
+                            className={inputClasses}
+                            value={form.openMonth}
+                            onChange={(e) => updateField("openMonth", e.target.value)}
+                        >
+                            <option value="">--</option>
+                            {months.map((month) => (
+                                <option key={month.value} value={month.value}>
+                                    {month.value} - {month.label}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
 
-                        <label className="flex flex-col gap-1 flex-1">
-                            <span className="field-hint">Year</span>
-                            <select
-                                className={inputClasses}
-                                value={form.openYear}
-                                onChange={(e) => updateField("openYear", e.target.value)}
-                            >
-                                <option value="">--</option>
-                                {pastYears.map((year) => (
-                                    <option key={year} value={year}>
-                                        {year}
-                                    </option>
-                                ))}
-                            </select>
-                        </label>
-                    </div>
+                    <label className="flex flex-col gap-1 flex-1">
+                        <span className="field-label">Open Year</span>
+                        <select
+                            className={inputClasses}
+                            value={form.openYear}
+                            onChange={(e) => updateField("openYear", e.target.value)}
+                        >
+                            <option value="">--</option>
+                            {pastYears.map((year) => (
+                                <option key={year} value={year}>
+                                    {year}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
                 </div>
 
                 <div className="form-section">
@@ -155,7 +152,6 @@ function AddCreditCardModal({ isOpen, onClose, itemId, initialData, onSaved, onD
                         <span className="field-label">Card Number</span>
                         <input
                             type="text"
-                            inputMode="numeric"
                             className={inputClasses}
                             value={groupFromRight(form.cardNumber)}
                             onChange={(e) => updateField("cardNumber", onlyDigits(e.target.value).slice(0, 16))}
@@ -171,7 +167,6 @@ function AddCreditCardModal({ isOpen, onClose, itemId, initialData, onSaved, onD
                         <span className="field-label">CVC</span>
                         <input
                             type="text"
-                            inputMode="numeric"
                             maxLength={3}
                             className={inputClasses}
                             value={form.cvc}
@@ -221,7 +216,7 @@ function AddCreditCardModal({ isOpen, onClose, itemId, initialData, onSaved, onD
                         <span className="field-label">Credit Line</span>
                         <AffixInput
                             prefix="$"
-                            inputMode="numeric"
+                            placeholder="0"
                             value={form.creditLine}
                             onChange={(e) => updateField("creditLine", onlyDigits(e.target.value))}
                         />
@@ -257,7 +252,6 @@ function AddCreditCardModal({ isOpen, onClose, itemId, initialData, onSaved, onD
                         <span className="flex items-center gap-2 text-sm">
                             <input
                                 type="text"
-                                inputMode="numeric"
                                 maxLength={1}
                                 className={`${inputClasses} w-12 text-center`}
                                 value={form.statementClosingDays}
@@ -271,7 +265,6 @@ function AddCreditCardModal({ isOpen, onClose, itemId, initialData, onSaved, onD
                         <span className="field-label">Annual Fee</span>
                         <AffixInput
                             prefix="$"
-                            inputMode="decimal"
                             value={form.annualFee}
                             onChange={(e) => updateField("annualFee", onlyDecimal(e.target.value))}
                         />

@@ -49,8 +49,6 @@ function RecurringInvestment({ investment, onChange, onRemove }) {
                     <span className="field-label">Amount</span>
                     <AffixInput
                         prefix="$"
-                        inputMode="decimal"
-                        placeholder="0.00"
                         value={investment.amount}
                         onChange={(e) => updateField("amount", onlyDecimal(e.target.value))}
                     />

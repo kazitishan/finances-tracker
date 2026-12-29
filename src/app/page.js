@@ -220,7 +220,7 @@ function Home() {
         filters={filters}
       />
 
-      {loaded && payments.length === 0 && <EmptyState>Nothing coming up</EmptyState>}
+      {loaded && payments.length === 0 && <EmptyState>Nothing coming up.</EmptyState>}
       {payments.length > 0 && filteredPayments.length === 0 && <NoMatches query={search} />}
 
       <div className="flex flex-col gap-3">
@@ -241,7 +241,7 @@ function Home() {
               </div>
             </div>
             <span
-              className={`shrink-0 rounded-full px-3 py-1 text-sm font-medium ${
+              className={`pill ${
                 payment.days <= 3
                   ? "bg-[var(--accent-soft)] text-[var(--accent)]"
                   : "bg-[var(--surface-hover)] text-muted"

@@ -107,11 +107,10 @@ function AddSubscriptionModal({ isOpen, onClose, itemId, initialData, onSaved, o
                     <div className="flex items-center gap-2">
                         <AffixInput
                             prefix="$"
-                            inputMode="decimal"
                             value={form.cost}
                             onChange={(e) => updateField("cost", onlyDecimal(e.target.value))}
                         />
-                        <span>every</span>
+                        <span className="text-sm">every</span>
                         <select
                             className={inputClasses}
                             value={form.billingCycle}

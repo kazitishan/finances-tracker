@@ -26,8 +26,6 @@ function Disbursement({ disbursement, onChange, onRemove }) {
                 <span className="field-label">Amount</span>
                 <AffixInput
                     prefix="$"
-                    inputMode="decimal"
-                    placeholder="0.00"
                     value={disbursement.amount}
                     onChange={(e) => updateField("amount", onlyDecimal(e.target.value))}
                 />

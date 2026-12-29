@@ -65,10 +65,9 @@ function NavBar() {
             className="sticky top-0 z-40 border-b border-[var(--border)] backdrop-blur"
             style={{ background: "color-mix(in srgb, var(--background) 80%, transparent)" }}
         >
-            <div className="mx-auto flex max-w-4xl items-center gap-2 px-6 py-3 md:px-10">
-                {/* Signed out, there's nowhere to go but the profile picker. On a phone the links wrap onto a second
-                    row rather than running under the settings button. */}
-                <nav ref={navRef} className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+            <div className="mx-auto flex max-w-4xl items-center gap-2 px-10 py-3">
+                {/* Signed out, there's nowhere to go but the profile picker. */}
+                <nav ref={navRef} className="flex min-w-0 flex-1 items-center gap-1">
                     {profile !== null && (
                         <>
                             <Link href="/" aria-current={pathname === "/" ? "page" : undefined} className={navItemClass(pathname === "/")}>

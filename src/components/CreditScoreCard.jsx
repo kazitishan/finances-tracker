@@ -123,7 +123,7 @@ function ScoreChart({ scores }) {
                 <svg
                     width={width}
                     height={CHART_HEIGHT}
-                    className="block touch-none outline-none"
+                    className="block outline-none"
                     tabIndex={0}
                     role="img"
                     aria-label={`FICO score over time, from ${scoreMonthLabel(scores[0])} to ${scoreMonthLabel(latest)}. Latest: ${latest.score}.`}
@@ -244,7 +244,7 @@ function AddScoreForm({ scores, onSave }) {
 
     return (
         <form onSubmit={handleSubmit} className="flex flex-col gap-1">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-[10rem_7rem_minmax(0,1fr)_auto]">
+            <div className="grid grid-cols-[10rem_7rem_minmax(0,1fr)_auto] gap-2">
                 <select className={`${inputClasses} min-w-0`} aria-label="Month" value={month} onChange={(e) => setMonth(e.target.value)}>
                     {months.map((option) => (
                         <option key={option.value} value={option.value}>{option.label}</option>
@@ -257,7 +257,6 @@ function AddScoreForm({ scores, onSave }) {
                 </select>
                 <input
                     type="text"
-                    inputMode="numeric"
                     className={`${inputClasses} min-w-0 tabular-nums`}
                     placeholder={`Score (${MIN_SCORE}–${MAX_SCORE})`}
                     aria-label="FICO score"
@@ -304,21 +303,20 @@ function EditScoreRow({ entry, scores, onSave, onCancel }) {
             <form
                 onSubmit={handleSubmit}
                 onKeyDown={(e) => e.key === "Escape" && onCancel()}
-                className="flex flex-wrap items-center gap-2"
+                className="flex items-center gap-2"
             >
-                <select className={`${inputClasses} w-auto min-w-0 flex-1 sm:w-36 sm:flex-none`} aria-label="Month" value={month} onChange={(e) => setMonth(e.target.value)}>
+                <select className={`${inputClasses} w-36`} aria-label="Month" value={month} onChange={(e) => setMonth(e.target.value)}>
                     {months.map((option) => (
                         <option key={option.value} value={option.value}>{option.label}</option>
                     ))}
                 </select>
-                <select className={`${inputClasses} w-auto min-w-0 flex-1 sm:w-24 sm:flex-none`} aria-label="Year" value={year} onChange={(e) => setYear(e.target.value)}>
+                <select className={`${inputClasses} w-24`} aria-label="Year" value={year} onChange={(e) => setYear(e.target.value)}>
                     {yearOptions.map((option) => (
                         <option key={option} value={option}>{option}</option>
                     ))}
                 </select>
                 <input
                     type="text"
-                    inputMode="numeric"
                     autoFocus
                     className={`${inputClasses} w-20 tabular-nums`}
                     aria-label="FICO score"
@@ -422,7 +420,7 @@ function Sparkline({ scores }) {
     const [lastX, lastY] = points[points.length - 1];
 
     return (
-        <svg width={SPARKLINE_WIDTH} height={SPARKLINE_HEIGHT} className="hidden shrink-0 sm:block" aria-hidden="true">
+        <svg width={SPARKLINE_WIDTH} height={SPARKLINE_HEIGHT} className="shrink-0" aria-hidden="true">
             <polyline
                 points={points.map((point) => point.join(",")).join(" ")}
                 fill="none"
@@ -441,7 +439,7 @@ function ReminderPicker({ reminder, scores, onChange }) {
     const next = nextScoreReminder(reminder, scores);
 
     return (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+        <div className="flex items-center gap-3 text-sm">
             <label className="flex items-center gap-2">
                 <span className="text-muted">Reminder</span>
                 <select
@@ -496,9 +494,7 @@ function CreditScoreCard({ scores, reminder, onSave, onEdit, onRemove, onReminde
                         <div className="key-stat-value text-xl">{latest.score}</div>
                         {change && (
                             <div className={`text-xs tabular-nums ${TONE_CLASSES[change.tone] ?? "text-muted"}`}>
-                                {/* Just the change on phones, so the title keeps its room */}
-                                <span className="sm:hidden">{change.short}</span>
-                                <span className="hidden sm:inline">{change.text}</span>
+                                {change.text}
                             </div>
                         )}
                     </div>
@@ -521,11 +517,11 @@ function CreditScoreCard({ scores, reminder, onSave, onEdit, onRemove, onReminde
 
             <div className="expand" data-open={expanded}>
                 <div inert={!expanded}>
-                    <div className="mx-4 mb-4 border-t border-[var(--border)] pt-4 sm:mx-5 sm:mb-5">
+                    <div className="mx-4 mb-4 border-t border-[var(--border)] pt-4">
                         {scores.length > 0 ? (
                             <ScoreChart scores={scores} />
                         ) : (
-                            <p className="rounded-lg border border-dashed border-[var(--border-strong)] px-3 py-10 text-center text-sm text-muted">
+                            <p className="empty-note">
                                 Add your FICO score each month to see how it changes over time.
                             </p>
                         )}
@@ -535,7 +531,7 @@ function CreditScoreCard({ scores, reminder, onSave, onEdit, onRemove, onReminde
                         </div>
 
                         <div className="mt-3">
-                            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                            <div className="flex items-center justify-between gap-4">
                                 {scores.length > 0 ? (
                                     <button
                                         type="button"

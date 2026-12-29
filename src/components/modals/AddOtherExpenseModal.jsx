@@ -57,7 +57,6 @@ function AddOtherExpenseModal({ isOpen, onClose, itemId, initialData, onSaved, o
                     <span className="field-label">Price</span>
                     <AffixInput
                         prefix="$"
-                        inputMode="decimal"
                         value={form.price}
                         onChange={(e) => updateField("price", onlyPrice(e.target.value))}
                     />

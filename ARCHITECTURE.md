@@ -872,8 +872,6 @@ Sticky header with a translucent blurred background. Items:
 - **FIRE** → `/fire`, only when the profile has turned it on (`profile.showFire`, from the [Profile page](#profile-profile)); hidden while the profile loads
 - **⚙ Settings** (right side)
 
-On narrow screens the links wrap onto a second row (`flex-wrap` on the `<nav>`) instead of running under ⚙ Settings.
-
 **While no one is signed in, only ⚙ Settings shows** (the nav links are hidden; there's nowhere to go but the picker). They're hidden only once the profile is known to be `null`, not while it loads, so they don't flicker on every page load.
 
 Menus close on an outside click or Escape. The active item gets the accent style; a menu is active when the path starts with `/accounts/` or `/expenses/`. `/accounts` and `/expenses` themselves have **no page**; they're only menu groupings.
@@ -1013,7 +1011,7 @@ It uses the standard `PageHeader` (title, "N total", search over name and kind, 
 
 ### Bank Accounts: `/accounts/bank-accounts`
 
-- Filters: Account Type, Bank. Search: name, bank, type.
+- Filters: Type, Bank. Search: name, bank, type.
 - Card: subtitle is bank · masked account number; type chip; "Debit card expired" / "Debit card expires soon" danger chip (Checking only). Details: login, routing number (copyable), account number (revealable), APY, interest date, a **Debit Card** section (Checking only, if any field is filled), notes.
 
 ### Investing: `/accounts/investing` (API slug `investment-accounts`)
@@ -1032,10 +1030,10 @@ It uses the standard `PageHeader` (title, "N total", search over name and kind, 
 - Filters: Bank, Payment Method (bank account name). Search: name, bank, usage.
 - Card: an expiry danger chip, then one chip per `usage` line. Details: login, open date with age, cardholder, card number and CVC (revealable), expiration, credit line, "Payments Due: 15th of every month", "Statement Closes: 3 business days after the payment due day", Annual Fee, "Annual Fee Renews: March 15th, every year" (both hidden when there's no fee), the Payment Method box, Rewards & Benefits bullets, notes.
 - **FICO Score card** ([CreditScoreCard](src/components/CreditScoreCard.jsx)), **at the very top of the page, above the "Credit Cards" header**, with the header, search, filters and cards beneath it. It shows once user-info loads, even with no cards. Like an `InfoCard`, it's **collapsed by default** and clicking the header row (or its chevron) expands it, with the same `.expand` animation and `inert` collapsed body:
-  - Header row (always shown): a gauge icon tile, "FICO Score", a subtitle of the rating and month ("Very Good · Nov 2026", from `scoreRating`: Poor < 580 ≤ Fair < 670 ≤ Good < 740 ≤ Very Good < 800 ≤ Exceptional) or "Track your score month by month" when there are none, a sparkline of the last 12 scores (hidden on phones, and faded out while expanded), and the latest score as the card's key stat with the change since the previous entry under it (green up, red down; just "+12" on phones, "+12 since Oct 2026" otherwise).
+  - Header row (always shown): a gauge icon tile, "FICO Score", a subtitle of the rating and month ("Very Good · Nov 2026", from `scoreRating`: Poor < 580 ≤ Fair < 670 ≤ Good < 740 ≤ Very Good < 800 ≤ Exceptional) or "Track your score month by month" when there are none, a sparkline of the last 12 scores (faded out while expanded), and the latest score as the card's key stat with the change since the previous entry under it (green up, red down; "+12 since Oct 2026").
   - Expanded body: the chart, the form and History, below.
   - Chart: a hand-rolled SVG line (`--series-1`, 2px, with a 14% → 0 gradient wash under it) sized to its container with a `ResizeObserver`. X is **time-scaled by month**, so a skipped month leaves a wider gap. Y is the scores ±20, rounded out to 50s and clamped to 300–850, with hairline gridlines every 50 (100 when the range is over 300). Month labels are placed right to left from the latest, skipping any closer than 64px. Each score gets a dot with a surface ring (only the latest and hovered past 24 scores). Hovering anywhere snaps a crosshair and tooltip (month, score, rating, change) to the nearest month; when the chart has focus, ←/→ step through months.
-  - Form: Month, Year, Score (digits only, 3 max; "FICO scores go from 300 to 850" for a 3-digit number outside that), and Add/Update. It defaults to this month. On phones it wraps to two rows.
+  - Form: Month, Year, Score (digits only, 3 max; "FICO scores go from 300 to 850" for a 3-digit number outside that), and Add/Update. It defaults to this month.
   - **Reminder** picker (right of History): No reminder / First day of the month / Last day of the month, saved to `credit-score-reminder` right away (optimistic, like the scores), with "Next: Tue, Dec 1" beside it from `nextScoreReminder`.
   - **History (N)** toggles a newest-first list (month, score, change, rating, edit pencil, remove ✕), which is also the chart's table view. The pencil turns a row into Month, Year and Score inputs, like an additional expense on Budgeting: Enter or the check saves, Escape or the X cancels, and the check is disabled until the score is 300–850. An edit can move a score to another month; if that month already has one, a hint says it will be replaced (`handleEditScore` removes the edited entry, then `withScore` puts it back, keeping its id).
   - Saves are **optimistic** like Budgeting's lists: the page updates at once and rolls back with "Couldn't save" on failure. Removing a score has no confirm, the same as removing an additional expense.
@@ -1053,7 +1051,7 @@ It uses the standard `PageHeader` (title, "N total", search over name and kind, 
 - Stats: **Monthly Total** (sum of `monthlyPayment` over `loanPayments()`: each group's payment once, plus each ungrouped loan's), **Yearly Total** (× 12), **Total Debt** (sum of amount remaining). The count is loans only.
 - Filters: Provider, Type, Payment Method (bank account name; a grouped loan counts under its group's account, `paymentMethodName`). Search: name, provider, type label, and the name of the loan's group.
 - **Groups come first**, in stored order: each group is one card ([LoanGroupInfo](src/components/info/LoanGroupInfo.jsx)) with its loans as rows inside it. Ungrouped loans follow. A group shows with whichever of its loans pass the search and filters; a group with no loans shows only while no filter is on and the search (if any) matches its name. The empty state shows only when there are no loans and no groups.
-- Group card (its own layout, not an `InfoCard`): the first loan's picture, name, subtitle "N loans · *providers*", and the key stat, **total remaining**, summed over its loans that have an `amountLoaned`. Below is a shaded strip of the facts that are filled in: Monthly payment, Due, Paid from (the bank account) and Estimated interest (the sum of its loans' estimates). Then one row per loan, and the group's notes. It starts expanded; clicking the header hides or shows the rows and notes. Its totals always cover all of its loans; when the search or filters hide some, a line says "N more loans don't match".
+- Group card (its own layout, not an `InfoCard`): the first loan's picture, name, subtitle "N loans · *providers*", and the key stat, **total remaining**, summed over its loans that have an `amountLoaned`. Below is a shaded strip of the facts that are filled in: Monthly Payment, Payments Due, Payment Method (the bank account) and Estimated Interest (the sum of its loans' estimates). Then one row per loan, and the group's notes. It starts expanded; clicking the header hides or shows the rows and notes. Its totals always cover all of its loans; when the search or filters hide some, a line says "N more loans don't match".
 - **New Group** (a secondary button left of Rearrange, via `PageHeader`'s `actions`, shown once there's a loan or group) opens [AddLoanGroupModal](src/components/modals/AddLoanGroupModal.jsx): Name, a checklist of every loan (logo, name and amount left; loans in another group are disabled and say "In *group*"), Monthly Payment (with a hint of what the ticked loans' own payments add up to), Payment Method (`Dropdown type="bank-account"`), Payment Day, Notes. The group card's pencil edits it; its Delete only ungroups the loans. Rearrange still orders loans only.
 - An ungrouped loan's card shows a **Payment Method** box (`LoanPaymentMethod` in [LoanInfo.jsx](src/components/info/LoanInfo.jsx)) after Payments Due; its form has a Payment Method dropdown between Monthly Payment and Payment Day.
 - A grouped loan is a `nested` `InfoCard` row: its type and subsidy are the subtitle instead of chips. It leaves out Monthly Payment, Payments Due and Payment Method, since the group's strip shows them; its form shows **Paid With** "*group* · $X / mo" in place of those three fields.
@@ -1073,7 +1071,7 @@ It uses the standard `PageHeader` (title, "N total", search over name and kind, 
 The nav label is "Other"; the page title is "Other Expenses". It follows the [§13](#13-anatomy-of-a-category-page) template, except that it renders one [OtherExpensesTable](src/components/info/OtherExpensesTable.jsx) instead of a list of `InfoCard`s.
 
 - Header stat: **Total**, the sum of `price`. Filter: Category. Search: name, category.
-- Table columns: Name, Category, Price, Link (an **Open** button), and an edit pen. Below Tailwind's `sm` width the category moves under the name and the link shrinks to its icon, so nothing needs sideways scrolling.
+- Table columns: Name, Category, Price, Link (an **Open** button), and an edit pen.
 - Prices are plain amounts with no date or billing cycle, so they **don't** count toward Budgeting or appear on Home.
 
 ### Utilities: `/expenses/utilities`
@@ -1161,7 +1159,7 @@ Below it, a **FIRE Page** card with an on/off switch (`.switch`) for the signed-
 Last, a **Delete Profile** card. Deleting takes three confirmations:
 
 1. The card's **Delete Profile** button opens [DeleteProfileModal](src/components/modals/DeleteProfileModal.jsx).
-2. A warning that all the data will be lost, with a **Press here to download the data** button (the same `/api/download` link as Settings → Download Info), and Cancel / **Continue**.
+2. A warning that all the data will be lost, with a **Download Info** button (the same `/api/download` link as Settings → Download Info), and Cancel / **Continue**.
 3. A field to type the profile's name. **Delete Profile** stays disabled until the trimmed text equals the name exactly (case-sensitive), and the server checks it again.
 
 On success it toasts "Profile deleted" and `deleteProfile` signs out, so the app goes to the profile picker at `/`.
@@ -1300,11 +1298,11 @@ Placeholders are generated from the type: "Select a bank", "Search loan provider
 
 | Component | Notes |
 |---|---|
-| `InfoCard` | Logo tile, title, subtitle (or "—"), chips (strings, or `{label, tone:"danger"}`), optional key `stat` `{label, value, caption, lines}` shown in the header and again in the expanded body, where optional `lines` (`[{label, value}]`, the figures that add up to it) sit above it with a total line between, **Open** link (`target=_blank`, `noopener`), Edit pencil, chevron. Clicking the header toggles it. The collapsed body is `inert`. If no detail rows render, CSS shows "No other details". `nested` makes it a compact borderless row for inside another card (used by loan groups), with an icon-only Open link |
+| `InfoCard` | Logo tile, title, subtitle (or "—"; left out when it's the same as the title), chips (strings, or `{label, tone:"danger"}`), optional key `stat` `{label, value, caption, lines}` shown in the header and again in the expanded body, where optional `lines` (`[{label, value}]`, the figures that add up to it) sit above it with a total line between, **Open** link (`target=_blank`, `noopener`; `linkHref()` adds `https://` when it was typed without one), Edit pencil, chevron. Clicking the header toggles it. The collapsed body is `inert`. If no detail rows render, CSS shows "No other details". `nested` makes it a compact borderless row for inside another card (used by loan groups), with an icon-only Open link |
 | `Modal` | Backdrop + panel; X, backdrop click and **Escape** close it. Without `onClose` there's no X and neither backdrop nor Escape closes it (used by `NamePromptModal`). A module-level **stack** makes Escape close only the innermost modal. Locks body scroll while open |
 | `PageHeader` | Title, "N total", non-empty stats, optional `description`, optional `actions` (extra buttons placed before the rest, e.g. Loans' New Group), Rearrange + Add buttons (each only when its handler is passed), search + filter row (only when count > 0; `searchPlaceholder` defaults to "Search *title*...") |
 | `FormActions` | Form footer: Delete (when `isEditing` and `onDelete` is passed) + primary "Add" / "Save Changes"; optional `disabled` and a `hint` under them |
-| `AffixInput` | A `.field` input with `prefix` (e.g. `$`) or `suffix` (e.g. `%`) drawn inside it; other props go to the `<input>`, `className` to the wrapper |
+| `AffixInput` | A `.field` input with `prefix` (e.g. `$`) or `suffix` (e.g. `%`) drawn inside it. `$` inputs get the placeholder `0.00` and `%` ones `0` unless given another; other props go to the `<input>`, `className` to the wrapper |
 | `NotesField` | The Notes textarea `form-section` at the bottom of a form |
 | `FilterMenu` | Renders `useUrlFilters` groups, with an option's `sub` options indented under it once it's selected |
 | `SearchInput` / `NoMatches` | Escape or X clears; "No matches for “…”." or "No matches for these filters." |
@@ -1338,9 +1336,9 @@ Everything is in [globals.css](src/app/globals.css): design tokens, then a `@lay
 
 | Group | Classes |
 |---|---|
-| Buttons | `.btn`, `.btn-primary`, `.btn-secondary`, `.btn-danger`, `.icon-btn`, `.link-btn` |
+| Buttons | `.btn`, `.btn-primary`, `.btn-secondary`, `.btn-danger`, `.icon-btn`, `.link-btn`, `.text-link` (a link inside a sentence) |
 | Forms | `.switch` with a `.switch-thumb` inside (a `role="switch"` button, styled by `aria-checked`), `.field` (inputs, selects, textareas, and dropdown triggers; `select.field` hides the browser arrow and draws `--select-chevron` so it matches the custom dropdowns), `.field-label` (small uppercase), `.field-error`, `.field-hint`, `.form-section` (top border, used for groups like "Debit Card Info" and "Notes") |
-| Surfaces | `.card` (with a `rise-in` entry animation), `.logo-tile` (40×40), `.upload-tile`, `.drop-zone`, `.chip`, `.chip-danger`, `.tooltip` (shown on `.group:hover`) |
+| Surfaces | `.pill` (a status at the right of a row, colored by its user), `.empty-note` (dashed message in an empty card section; a whole empty page uses `EmptyState`), `.card` (with a `rise-in` entry animation), `.logo-tile` (40×40), `.upload-tile`, `.drop-zone`, `.chip`, `.chip-danger`, `.tooltip` (shown on `.group:hover`) |
 | Overlays | `.modal-backdrop`, `.modal-panel`, `.dropdown-panel`, `.dropdown-item`, `.toast` |
 | Cards | `.expand` (grid-rows 0fr→1fr animation via `data-open`), `.detail-row`, `.detail-label`, `.key-stat*`, `.copyable`, `.card-body:empty::before` |
 
@@ -1469,5 +1467,7 @@ Add it to `optionsByType` for platform lists, to `typesByType` for simple type l
 - **Every form field gets a default** in `initialFormState`.
 - **Comments explain *why* or describe a data shape**, in plain sentences, above the function or constant. Match that density; don't narrate obvious code.
 - **Use semantic CSS classes** (`.btn`, `.field`, `.card`, …) and tokens (`var(--…)`) rather than raw colors, so dark mode keeps working.
+- **Laptop and desktop only.** Don't add phone layouts, screen-size breakpoints (`sm:`, `md:`) or touch handling. FIRE's container queries stay: they're for questions nested in narrow branches, not small screens.
+- **Page layout**: section cards (Budgeting, Taxes, Profile, FIRE) use `p-5`, `gap-6` between them and an `h2` in `font-semibold`; lists of items use `p-4` cards with `gap-3`. Labels are in Title Case, and empty messages read "No … yet."
 - **User-visible feedback goes through toasts**; destructive actions go through `window.confirm`.
 - **Before using a Next.js API, check the bundled docs** in `node_modules/next/dist/docs/` (see [AGENTS.md](AGENTS.md)).

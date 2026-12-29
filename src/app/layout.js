@@ -40,7 +40,7 @@ export default function RootLayout({ children }) {
         <ToastProvider>
           <ProfileProvider>
             <NavBar />
-            <main className="w-full max-w-4xl mx-auto px-6 md:px-10 py-6">
+            <main className="w-full max-w-4xl mx-auto px-10 py-6">
               <ProfileGate>{children}</ProfileGate>
             </main>
           </ProfileProvider>

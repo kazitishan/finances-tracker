@@ -63,7 +63,7 @@ function FormRow({ form }) {
           </div>
           <ConditionList conditions={form.conditions} />
         </div>
-        <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${status.className}`}>{status.label}</span>
+        <span className={`pill ${status.className}`}>{status.label}</span>
       </Link>
     </li>
   );
@@ -88,9 +88,9 @@ function FormGroup({ title, empty, forms }) {
           {sorted.map((form) => <FormRow key={form.id} form={form} />)}
         </ul>
       ) : (
-        <p className="mt-2 text-sm text-muted">
+        <p className="empty-note mt-3">
           {empty.text}{" "}
-          <Link href={empty.href} className="text-[var(--accent)] hover:underline">{empty.link}</Link>
+          <Link href={empty.href} className="text-link">{empty.link}</Link>
         </p>
       )}
     </section>

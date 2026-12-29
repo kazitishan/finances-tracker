@@ -12,7 +12,7 @@
     {
       "name": "Student Loans",
       "empty": {
-        "text": "No student loans.",
+        "text": "No student loans yet.",
         "href": "/expenses/loans",
         "link": "Go to Loans"
       }
@@ -20,7 +20,7 @@
     {
       "name": "Bank Interest",
       "empty": {
-        "text": "No bank accounts that earn interest (an APY).",
+        "text": "No bank accounts with an APY yet.",
         "href": "/accounts/bank-accounts",
         "link": "Go to Bank Accounts"
       }
@@ -28,7 +28,7 @@
     {
       "name": "Investments",
       "empty": {
-        "text": "No brokerage accounts. Retirement accounts like a Roth IRA or 401K don't get these forms unless you take money out.",
+        "text": "No brokerage accounts yet. Retirement accounts like a Roth IRA or 401K don't get these forms unless you take money out.",
         "href": "/accounts/investing",
         "link": "Go to Investing"
       }

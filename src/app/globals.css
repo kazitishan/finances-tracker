@@ -271,6 +271,16 @@ body {
     border: 1px solid var(--border);
   }
 
+  /* A status at the right of a row or section, like "in 3 days", "Needed" or "All done"; colored by whoever uses it */
+  .pill { @apply inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-xs font-medium; }
+
+  /* The message in a card section with nothing in it yet. A whole page with nothing uses EmptyState. */
+  .empty-note {
+    @apply rounded-lg px-3 py-4 text-center text-sm;
+    border: 1px dashed var(--border-strong);
+    color: var(--muted);
+  }
+
   /* Warnings only, e.g. a card about to expire */
   .chip-danger {
     background: var(--danger-soft);
@@ -284,6 +294,10 @@ body {
     background: var(--accent-soft);
   }
   .link-btn:hover { filter: brightness(0.95); }
+
+  /* A link inside a sentence */
+  .text-link { color: var(--accent); }
+  .text-link:hover { @apply underline; }
 
   .copyable {
     @apply cursor-pointer rounded px-1 -mx-1 transition-colors duration-150;

@@ -79,7 +79,6 @@ function TypeField({ field, value, onChange }) {
         return (
             <AffixInput
                 prefix="$"
-                inputMode="decimal"
                 value={value}
                 onChange={(e) => onChange(onlyDecimal(e.target.value))}
             />
@@ -101,7 +100,6 @@ function TypeField({ field, value, onChange }) {
         return (
             <input
                 type="text"
-                inputMode="numeric"
                 maxLength={4}
                 className={inputClasses}
                 value={value}
@@ -211,11 +209,10 @@ function AddInsuranceModal({ isOpen, onClose, itemId, initialData, onSaved, onDe
                     <div className="flex items-center gap-2">
                         <AffixInput
                             prefix="$"
-                            inputMode="decimal"
                             value={form.premium}
                             onChange={(e) => updateField("premium", onlyDecimal(e.target.value))}
                         />
-                        <span>every</span>
+                        <span className="text-sm">every</span>
                         <select
                             className={inputClasses}
                             value={form.billingCycle}
