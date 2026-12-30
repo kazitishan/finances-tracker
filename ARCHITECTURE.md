@@ -1255,15 +1255,15 @@ Paydays are **not** moved for weekends or holidays: a stream set to the 15th pay
 | Subscription, `paused` | 0 |
 | Subscription, monthly | `cost` |
 | Subscription, yearly | full `cost`, **only in its renewal month** (otherwise 0) |
-| Utility | same as subscription (`billedCost` handles both) |
+| Utility | same as subscription (`billedCost` handles subscriptions, utilities and insurance) |
 | Loan in no group | `monthlyPayment` |
 | Loan group | the group's `monthlyPayment`, as one item named after the group (its loans' own payments aren't counted) |
 | Insurance, monthly | `premium` |
-| Insurance, yearly | `premium / 12`, **spread across every month** |
+| Insurance, yearly | full `premium`, **only in its renewal month** (otherwise 0) |
 | Recurring investment | `investedInMonth` (actual run days this month) |
 | Credit card annual fee | full `annualFee`, **only in its `renewalMonth`**, including after the renewal day has passed (otherwise 0) |
 
-Items costing 0 this month are left out. Note that yearly subscriptions and yearly insurance are handled differently; see [§19](#19-quirks-inconsistencies-and-gotchas).
+Items costing 0 this month are left out.
 
 ---
 
@@ -1393,7 +1393,6 @@ Things that surprise people, collected in one place. Some are deliberate trade-o
 
 **Inconsistent conventions**
 - Credit card and loan (and loan group) `paymentMethod` is a **bare bank account id**, while subscription and insurance `paymentMethod` is **`credit:`/`debit:`-prefixed**. They're different dropdown types under the same field name.
-- Budgeting counts **yearly subscriptions and utilities in full in their billing month**, but **spreads yearly insurance premiums evenly (÷ 12)**.
 - Monthly recurring investments on a weekend move to the following Monday, while paydays never move.
 - Saved logins for utilities show the utility's **type icon** in the Password Manager, because the login takes its picture from an item's `img`.
 - The Investing page lives at `/accounts/investing`, but its API slug is `investment-accounts`.

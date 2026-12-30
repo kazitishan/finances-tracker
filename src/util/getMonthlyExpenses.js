@@ -2,16 +2,11 @@ import { allRecurringInvestments, investedInMonth, investmentName } from "@/lib/
 import { itemName } from "@/lib/itemNames";
 import { loanPayments } from "@/lib/loans";
 
-// What a bill costs a month; yearly bills are spread over 12 months.
-function monthly(amount, billingCycle) {
-    return (Number(amount) || 0) / (billingCycle === "year" ? 12 : 1);
-}
-
-// What a subscription or utility costs in `month` ("01"-"12"): monthly ones every month, yearly ones only in
-// the month they're billed.
-function billedCost(item, month) {
+// What a subscription, utility or insurance policy charging `amount` costs in `month` ("01"-"12"): monthly ones
+// every month, yearly ones only in the month they're billed.
+function billedCost(item, amount, month) {
     if (item.billingCycle === "year" && item.billingMonth !== month) return 0;
-    return Number(item.cost) || 0;
+    return Number(amount) || 0;
 }
 
 async function getItems(category) {
@@ -34,7 +29,7 @@ export async function getMonthlyExpenses(date = new Date()) {
         subscriptions: withCost(subscriptions.filter((subscription) => !subscription.paused).map((subscription) => ({
             id: subscription.id,
             name: itemName("subscriptions", subscription),
-            amount: billedCost(subscription, month),
+            amount: billedCost(subscription, subscription.cost, month),
         }))),
         // A loan group is one item: its payment replaces its loans' own.
         loans: withCost(loanPayments(loans, loanGroups).map((payment) => ({
@@ -45,12 +40,12 @@ export async function getMonthlyExpenses(date = new Date()) {
         insurance: withCost(insurance.map((policy) => ({
             id: policy.id,
             name: itemName("insurance", policy),
-            amount: monthly(policy.premium, policy.billingCycle),
+            amount: billedCost(policy, policy.premium, month),
         }))),
         utilities: withCost(utilities.map((utility) => ({
             id: utility.id,
             name: itemName("utilities", utility),
-            amount: billedCost(utility, month),
+            amount: billedCost(utility, utility.cost, month),
         }))),
         investments: withCost(allRecurringInvestments(investmentAccounts).map(({ investment, account }) => ({
             id: investment.id,
