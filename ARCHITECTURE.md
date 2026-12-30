@@ -334,14 +334,14 @@ Other expenses and loan groups have no platform field, picture or login, so they
 | `routingNumber`, `accountNumber` | digits only |
 | `apy` | decimal string, shown as `"<apy>%"` |
 | `interestPaymentDate` | `"first"` \| `"last"` \| `""` (first or last day of the month) |
-| `cardholder`, `cardNumber` (16 digits), `cvc` (3), `pin` (4), `expMonth` (`"01"`–`"12"`), `expYear` | Debit card fields, **only shown for Checking** |
+| `cardholder`, `cardNumber` (digits, any length), `cvc` (digits, any length), `pin` (4), `expMonth` (`"01"`–`"12"`), `expYear` | Debit card fields, **only shown for Checking** |
 
 **Credit card** ([AddCreditCardModal.jsx](src/components/modals/AddCreditCardModal.jsx))
 
 | Field | Values |
 |---|---|
 | `openMonth`, `openYear` | Open date (year list goes back 50 years); used for card age |
-| `cardholder`, `cardNumber` (16), `cvc` (3), `expMonth`, `expYear` | |
+| `cardholder`, `cardNumber` (digits, any length), `cvc` (digits, any length), `expMonth`, `expYear` | |
 | `creditLine` | digits only, whole dollars |
 | `paymentMethod` | **bank account `id`** (plain id, *not* `debit:<id>`; see [§11](#11-cross-item-references)) |
 | `dueDate` | `"1"`–`"28"`, day of the month ("Payment Due Day" in the form, with options shown as "1st of every month" … "28th of every month") |
@@ -1319,7 +1319,7 @@ Placeholders are generated from the type: "Select a bank", "Search loan provider
 
 | Modal | Notes |
 |---|---|
-| `Add*Modal` | One per category (`AddLoanGroupModal` included); see [§6](#6-data-storage-profiles-and-infojson) for fields. Validation is **soft**: card number ≠ 16 digits, CVC ≠ 3 or PIN ≠ 4 shows an error after blur but **doesn't block saving** |
+| `Add*Modal` | One per category (`AddLoanGroupModal` included); see [§6](#6-data-storage-profiles-and-infojson) for fields. Validation is **soft**: a debit card PIN ≠ 4 digits shows an error after blur but **doesn't block saving**. Card numbers and CVCs take digits of any length, since American Express uses 15 and 4 |
 | `AddIncomeStreamModal` | Opened from Budgeting. Unlike the category modals, validation is **hard** (Save stays disabled until there's a name and an amount, because the budget needs them), and saving goes through the page's `onSave` / `onDelete` |
 | `RearrangeModal` | See [§13](#13-anatomy-of-a-category-page) |
 | `EditLoginModal` | Password Manager edit/delete; "Changes also apply to …" |
@@ -1399,7 +1399,6 @@ Things that surprise people, collected in one place. Some are deliberate trade-o
 - Indentation: 2 spaces in `src/app/*` pages, 4 spaces in components, lib and api routes.
 
 **Validation limits**
-- CVC must be **3 digits**, so American Express 4-digit CIDs don't fit (input is sliced to 3). Card numbers are capped at **16** digits (15-digit Amex numbers show a soft error).
 - Day-of-month pickers only go to **28**.
 - Recurring investments ignore market holidays.
 

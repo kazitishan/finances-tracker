@@ -49,10 +49,6 @@ function AddBankAccountModal({ isOpen, onClose, itemId, initialData, onSaved, on
         setTouched((prev) => ({ ...prev, [field]: true }));
     }
 
-
-    const cardNumberError =
-        touched.cardNumber && form.cardNumber.length > 0 && form.cardNumber.length !== 16;
-    const cvcError = touched.cvc && form.cvc.length > 0 && form.cvc.length !== 3;
     const pinError = touched.pin && form.pin.length > 0 && form.pin.length !== 4;
 
     return (
@@ -187,28 +183,19 @@ function AddBankAccountModal({ isOpen, onClose, itemId, initialData, onSaved, on
                                 type="text"
                                 className={inputClasses}
                                 value={groupFromRight(form.cardNumber)}
-                                onChange={(e) => updateField("cardNumber", onlyDigits(e.target.value).slice(0, 16))}
-                                onBlur={() => markTouched("cardNumber")}
+                                onChange={(e) => updateField("cardNumber", onlyDigits(e.target.value))}
                                 onCopy={stripSpacesOnCopy}
                             />
-                            {cardNumberError && (
-                                <span className="field-error">Card number must be 16 digits</span>
-                            )}
                         </label>
 
                         <label className="flex flex-col gap-1">
                             <span className="field-label">CVC</span>
                             <input
                                 type="text"
-                                maxLength={3}
                                 className={inputClasses}
                                 value={form.cvc}
-                                onChange={(e) => updateField("cvc", onlyDigits(e.target.value).slice(0, 3))}
-                                onBlur={() => markTouched("cvc")}
+                                onChange={(e) => updateField("cvc", onlyDigits(e.target.value))}
                             />
-                            {cvcError && (
-                                <span className="field-error">CVC must be 3 digits</span>
-                            )}
                         </label>
 
                         <label className="flex flex-col gap-1">

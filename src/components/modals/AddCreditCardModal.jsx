@@ -39,7 +39,6 @@ const initialFormState = {
 function AddCreditCardModal({ isOpen, onClose, itemId, initialData, onSaved, onDelete }) {
     const [initialForm] = useState(() => (initialData ? { ...initialFormState, ...initialData } : initialFormState));
     const [form, setForm] = useState(initialForm);
-    const [touched, setTouched] = useState({});
     const { save, remove, requestClose, submitting, prompt } = useSaveItem({
         category: "credit-cards", itemId, form, initialForm, onSaved, onDelete, onClose,
     });
@@ -49,15 +48,6 @@ function AddCreditCardModal({ isOpen, onClose, itemId, initialData, onSaved, onD
     function updateField(field, value) {
         setForm((prev) => ({ ...prev, [field]: value }));
     }
-
-    function markTouched(field) {
-        setTouched((prev) => ({ ...prev, [field]: true }));
-    }
-
-
-    const cardNumberError =
-        touched.cardNumber && form.cardNumber.length > 0 && form.cardNumber.length !== 16;
-    const cvcError = touched.cvc && form.cvc.length > 0 && form.cvc.length !== 3;
 
     return (
         <Modal title={itemId ? "Edit Credit Card" : "Add Credit Card"} onClose={requestClose}>
@@ -154,28 +144,19 @@ function AddCreditCardModal({ isOpen, onClose, itemId, initialData, onSaved, onD
                             type="text"
                             className={inputClasses}
                             value={groupFromRight(form.cardNumber)}
-                            onChange={(e) => updateField("cardNumber", onlyDigits(e.target.value).slice(0, 16))}
-                            onBlur={() => markTouched("cardNumber")}
+                            onChange={(e) => updateField("cardNumber", onlyDigits(e.target.value))}
                             onCopy={stripSpacesOnCopy}
                         />
-                        {cardNumberError && (
-                            <span className="field-error">Card number must be 16 digits</span>
-                        )}
                     </label>
 
                     <label className="flex flex-col gap-1">
                         <span className="field-label">CVC</span>
                         <input
                             type="text"
-                            maxLength={3}
                             className={inputClasses}
                             value={form.cvc}
-                            onChange={(e) => updateField("cvc", onlyDigits(e.target.value).slice(0, 3))}
-                            onBlur={() => markTouched("cvc")}
+                            onChange={(e) => updateField("cvc", onlyDigits(e.target.value))}
                         />
-                        {cvcError && (
-                            <span className="field-error">CVC must be 3 digits</span>
-                        )}
                     </label>
 
                     <div className="flex gap-4">
