@@ -36,25 +36,29 @@ export function groupsByLoan(loans, groups) {
     return new Map(groupLoans(loans, groups).grouped.flatMap(({ group, loans }) => loans.map((loan) => [loan.id, group])));
 }
 
-// What gets paid each month: one payment per group, then one per loan in no group, as
+// The groups and the loans in no group as one list, in the order the Loans page shows them: { group, loans } or { loan }.
+// A group sits where its first loan is, so the loans' own order places the groups too. Groups with no loans go last.
+export function loanEntries(loans, groups) {
+    const { grouped } = groupLoans(loans, groups);
+    const entryOf = new Map(grouped.flatMap((entry) => entry.loans.map((loan) => [loan.id, entry])));
+    const entries = new Set(loans.map((loan) => entryOf.get(loan.id) ?? { loan }));
+    return [...entries, ...grouped.filter((entry) => entry.loans.length === 0)];
+}
+
+// What gets paid each month: one payment per group and one per loan in no group, in loanEntries() order, as
 // { id, name, img, monthlyPayment, paymentDay }. A grouped loan's own monthly payment and payment day are
 // ignored, since the group's payment covers it. A group with no loans left has nothing to pay.
 export function loanPayments(loans, groups) {
-    const { grouped, ungrouped } = groupLoans(loans, groups);
-    return [
-        ...grouped.filter(({ loans }) => loans.length > 0).map(({ group, loans }) => ({
-            id: group.id,
-            name: itemName("loan-groups", group),
-            img: imageOf(loans),
-            monthlyPayment: group.monthlyPayment,
-            paymentDay: group.paymentDay,
-        })),
-        ...ungrouped.map((loan) => ({
-            id: loan.id,
-            name: itemName("loans", loan),
-            img: loan.img,
-            monthlyPayment: loan.monthlyPayment,
-            paymentDay: loan.paymentDay,
-        })),
-    ];
+    return loanEntries(loans, groups)
+        .filter((entry) => entry.loan || entry.loans.length > 0)
+        .map(({ group, loans: groupedLoans, loan }) => {
+            const payer = group ?? loan;
+            return {
+                id: payer.id,
+                name: itemName(group ? "loan-groups" : "loans", payer),
+                img: group ? imageOf(groupedLoans) : loan.img,
+                monthlyPayment: payer.monthlyPayment,
+                paymentDay: payer.paymentDay,
+            };
+        });
 }

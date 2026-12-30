@@ -14,7 +14,7 @@ import { NoMatches } from "@/components/ui/SearchInput";
 import { formatCurrency, matchesSearch } from "@/lib/formUtils";
 import { imageOf } from "@/lib/logos";
 import { itemName } from "@/lib/itemNames";
-import { groupLoans, groupsByLoan, loanPayments } from "@/lib/loans";
+import { loanEntries, groupsByLoan, loanPayments } from "@/lib/loans";
 import { PlusIcon } from "@/components/ui/icons";
 
 function Loans() {
@@ -131,11 +131,18 @@ function Loans() {
     filters.matches(loan)
     && matchesSearch([loan.name, loan.provider, typeLabel(loan.type, loan.otherType), groupOf.get(loan.id)?.name], search)
   );
-  const allGroupLoans = new Map(groupLoans(loans, groups).grouped.map(({ group, loans }) => [group.id, loans]));
-  const { grouped, ungrouped } = groupLoans(filteredLoans, groups);
-  const visibleGroups = grouped.filter(({ group, loans: shown }) =>
-    shown.length > 0 || (allGroupLoans.get(group.id).length === 0 && filters.activeCount === 0 && matchesSearch([group.name], search))
-  );
+  const entries = loanEntries(loans, groups);
+  const visibleEntries = entries
+    .map((entry) => (entry.group ? { ...entry, shown: entry.loans.filter((loan) => filteredLoans.includes(loan)) } : entry))
+    .filter(({ group, loans: groupedLoans, shown, loan }) => {
+      if (loan) return filteredLoans.includes(loan);
+      return shown.length > 0 || (groupedLoans.length === 0 && filters.activeCount === 0 && matchesSearch([group.name], search));
+    });
+
+  // In the Rearrange menu a group is one row, with its loans inside. An empty group has no place in the loans' order.
+  const rearrangeItems = entries
+    .filter((entry) => entry.loan || entry.loans.length > 0)
+    .map(({ group, loans: groupedLoans, loan }) => (group ? { ...group, children: groupedLoans } : loan));
 
   return (
     <div>
@@ -166,29 +173,27 @@ function Loans() {
 
       {/* All loans */}
       {loaded && loans.length === 0 && groups.length === 0 && <EmptyState noun="loans" onAdd={handleAddClick} />}
-      {loans.length > 0 && filteredLoans.length === 0 && visibleGroups.length === 0 && <NoMatches query={search} />}
+      {loans.length > 0 && visibleEntries.length === 0 && <NoMatches query={search} />}
 
       <div className="flex flex-col gap-3">
-        {visibleGroups.map(({ group, loans: shown }) => (
+        {visibleEntries.map(({ group, loans: groupedLoans, shown, loan }) => (group ? (
           <LoanGroupInfo
             key={group.id}
             group={group}
-            loans={allGroupLoans.get(group.id)}
+            loans={groupedLoans}
             shownLoans={shown}
             bankAccounts={bankAccounts}
             onEdit={() => handleEditGroup(group)}
             onEditLoan={handleEdit}
           />
-        ))}
-
-        {ungrouped.map((loan) => (
+        ) : (
           <LoanInfo
             key={loan.id}
             loan={loan}
             bankAccounts={bankAccounts}
             onEdit={() => handleEdit(loan)}
           />
-        ))}
+        )))}
       </div>
 
       <AddLoanModal
@@ -218,8 +223,8 @@ function Loans() {
         key={`rearrange-${rearrangeModalKey}`}
         isOpen={isRearrangeOpen}
         onClose={() => setIsRearrangeOpen(false)}
-        items={loans}
-        getLabel={(loan) => itemName("loans", loan)}
+        items={rearrangeItems}
+        getLabel={(item) => itemName(item.children ? "loan-groups" : "loans", item)}
         onReorder={handleReorder}
         onDelete={handleDelete}
       />
