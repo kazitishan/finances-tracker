@@ -64,8 +64,8 @@ npm scripts ([package.json](package.json)):
 
 | Script | Runs |
 |---|---|
-| `npm run dev` | `next dev`, the normal way to use the app |
-| `npm run build` / `npm start` | production build / server |
+| `npm run dev` | `next dev -H localhost`, the normal way to use the app |
+| `npm run build` / `npm start` | `next build` / `next start -H localhost` |
 | `npm run lint` | `eslint` |
 | `npm run setup` | `node scripts/setup.js`, which creates `private/router.json` and every profile's folder |
 
@@ -1359,6 +1359,7 @@ The data model is "it's my own machine." Be aware of what that means:
 
 - **Everything is plaintext** in each `private/profiles/<id>/info.json`, including passwords, full card numbers, CVCs, PINs, account and routing numbers. There's no encryption at rest.
 - **Profiles aren't a security boundary.** There are no passwords: anyone at the machine can sign in to any profile, and every profile's files sit side by side in `private/profiles/`.
+- **Only this computer can connect.** `npm run dev` and `npm start` pass `-H localhost`, so the server listens on the loopback interface only. Without the flag Next.js listens on every interface (`0.0.0.0`) and other devices on the network could open the app. Keep the flag, and don't start the server with a bare `npx next dev`.
 - **No authentication on the API.** Anything that can reach the server's port can read all data (`GET /api/download`), overwrite it (`POST /api/import`), or stop the server.
 - **Download Info exports everything**, including passwords, as a plain file.
 - **Masking is cosmetic.** Values are masked in the UI, but the full values are in the API responses and in browser memory.
