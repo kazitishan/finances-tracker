@@ -958,7 +958,7 @@ Patterns worth knowing:
 - **`initialForm = { ...initialFormState, ...initialData }`**, so items saved before a field existed get that field's default when edited.
 - **Dirty check on close.** `useSaveItem().requestClose` compares `JSON.stringify(form)` with `initialForm` and asks "Discard unsaved changes?". It runs on the X button, a backdrop click and Escape.
 - **Delete** asks "Delete this item? This cannot be undone." Both the Edit modal and the Rearrange modal offer it.
-- **Rearrange modal:** up/down arrows reorder a local copy; **Done** sends the full order. Deleting from inside it happens **immediately**. Closing without Done discards the reorder, with no prompt.
+- **Rearrange modal:** dragging a row anywhere but its delete button reorders a local copy (or focus its grip and press the up/down arrow keys). It's hand-written with pointer events, assumes every row is the same height, and scrolls the modal near its edges; **Done** sends the full order. Deleting from inside it happens **immediately**. Closing without Done discards the reorder, with no prompt.
 - **The search box and Filter button appear only when count > 0.**
 - **Forms are built from shared pieces** so they look the same everywhere: fields in the order Name → Type → Platform → Link → Login → the rest; `AffixInput` for any amount or rate (`$` / `%` inside the field); `NotesField` last; then `FormActions` (Delete + Add/Save Changes), rendered as `{prompt || <FormActions/>}`. A custom `Dropdown` goes in a `div`, not a `label`, since it's a group of buttons.
 

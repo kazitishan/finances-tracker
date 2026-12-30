@@ -44,6 +44,13 @@ export const ArrowUpDownIcon = (props) => (
     </Icon>
 );
 
+export const GripIcon = (props) => (
+    <Icon {...props}>
+        <circle cx="9" cy="5" r="1" /><circle cx="9" cy="12" r="1" /><circle cx="9" cy="19" r="1" />
+        <circle cx="15" cy="5" r="1" /><circle cx="15" cy="12" r="1" /><circle cx="15" cy="19" r="1" />
+    </Icon>
+);
+
 export const ArrowUpIcon = (props) => (
     <Icon {...props}><path d="m5 12 7-7 7 7" /><path d="M12 19V5" /></Icon>
 );
