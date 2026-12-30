@@ -940,7 +940,7 @@ function Things() {
   const filtered = items.filter(i => filters.matches(i) && matchesSearch([...fields], search));
 
   return <>
-    <PageHeader title count stats search filters onRearrange onAdd/>
+    <PageHeader title count shownCount stats search filters onRearrange onAdd/>
     {loaded && none && <EmptyState/>}
     {some && noneMatch && <NoMatches/>}
     {filtered.map(i => <ThingInfo .../>)}
@@ -1042,7 +1042,7 @@ It uses the standard `PageHeader` (title, "N total", search over name and kind, 
 ### Subscriptions: `/expenses/subscriptions`
 
 - Also loads credit cards and bank accounts.
-- Stats: **Paused** = how many are paused (hidden when none are); **Monthly Total** = sum of monthly-billed costs; **Yearly Total** = monthly × 12 + sum of yearly-billed costs. Both totals, and the "N total" count, leave out paused subscriptions.
+- Stats: **Monthly Total** = sum of monthly-billed costs; **Yearly Total** = monthly × 12 + sum of yearly-billed costs. Both totals, and the "N total" count, leave out paused subscriptions, except that when a search or filter finds only paused ones (e.g. Status: Paused), the count is of those.
 - Filters: Status (Active / Paused), Subscription, Type, Payment Method. Search: name, subscription, type label.
 - Card: type tag; key stat "Monthly/Yearly Cost"; "Renews" row; Payment Method box.
 - **Pausing.** The pause button before Edit (both show only while the card is expanded) saves the subscription with `paused: true` right away (`handleTogglePaused`). The card stays where it is in the list but is greyed out (`InfoCard`'s `muted`), with a "Paused" tag, its renewal row labeled "Renews When Resumed", and, once expanded, a green **Resume** button in place of the pause icon. It can still be opened, edited and rearranged, and its login stays in the Password Manager.
@@ -1050,7 +1050,7 @@ It uses the standard `PageHeader` (title, "N total", search over name and kind, 
 ### Loans: `/expenses/loans`
 
 - Also loads loan groups, and bank accounts (for the payment method).
-- Stats: **Monthly Total** (sum of `monthlyPayment` over `loanPayments()`: each group's payment once, plus each ungrouped loan's), **Yearly Total** (× 12), **Total Debt** (sum of amount remaining). The count is loans only.
+- Stats: **Monthly Total** (sum of `monthlyPayment` over `loanPayments()`: each group's payment once, plus each ungrouped loan's), **Yearly Total** (× 12), **Total Debt** (sum of amount remaining). The count is loans only, not groups.
 - Filters: Provider, Type, Payment Method (bank account name; a grouped loan counts under its group's account, `paymentMethodName`). Search: name, provider, type label, and the name of the loan's group.
 - **Groups come first**, in stored order: each group is one card ([LoanGroupInfo](src/components/info/LoanGroupInfo.jsx)) with its loans as rows inside it. Ungrouped loans follow. A group shows with whichever of its loans pass the search and filters; a group with no loans shows only while no filter is on and the search (if any) matches its name. The empty state shows only when there are no loans and no groups.
 - Group card (its own layout, not an `InfoCard`): the first loan's picture, name, subtitle "N loans · *providers*", and the key stat, **total remaining**, summed over its loans that have an `amountLoaned`. Below is a shaded strip of the facts that are filled in: Monthly Payment, Payments Due, Payment Method (the bank account) and Estimated Interest (the sum of its loans' estimates). Then one row per loan, and the group's notes. It starts expanded; clicking the header hides or shows the rows and notes. Its totals always cover all of its loans; when the search or filters hide some, a line says "N more loans don't match".
@@ -1303,7 +1303,7 @@ Placeholders are generated from the type: "Select a bank", "Search loan provider
 |---|---|
 | `InfoCard` | Logo tile, title, subtitle (or "—"; left out when it's the same as the title), chips (strings, or `{label, tone:"danger"}`), optional key `stat` `{label, value, caption, lines}` shown in the header and again in the expanded body, where optional `lines` (`[{label, value}]`, the figures that add up to it) sit above it with a total line between, **Open** link (`target=_blank`, `noopener`; `linkHref()` adds `https://` when it was typed without one), Edit pencil (with `action`, only while expanded), chevron. Clicking the header toggles it. The collapsed body is `inert`. If no detail rows render, CSS shows "No other details". `nested` makes it a compact borderless row for inside another card (used by loan groups), with an icon-only Open link. `muted` greys the card out (`data-muted`), and `action` is an extra button before Edit; both are used by subscriptions, for pausing |
 | `Modal` | Backdrop + panel; X, backdrop click and **Escape** close it. Without `onClose` there's no X and neither backdrop nor Escape closes it (used by `NamePromptModal`). A module-level **stack** makes Escape close only the innermost modal. Locks body scroll while open |
-| `PageHeader` | Title, "N total", non-empty stats, optional `description`, optional `actions` (extra buttons placed before the rest, e.g. Loans' New Group), Rearrange + Add buttons (each only when its handler is passed), search + filter row (only when `searchable`, which defaults to count > 0; Subscriptions passes it because its count leaves out paused ones; `searchPlaceholder` defaults to "Search *title*...") |
+| `PageHeader` | Title, non-empty stats, optional `description`, optional `actions` (extra buttons placed before the rest, e.g. Loans' New Group), Rearrange + Add buttons (each only when its handler is passed), search + filter row (only when `searchable`, which defaults to count > 0; Subscriptions passes it because its count leaves out paused ones; `searchPlaceholder` defaults to "Search *title*..."), then "N total" below that row: `shownCount`, how many items match the search and filters (`count` stays the full number, so the search row doesn't vanish when nothing matches), with the same `3` spacing above it, below it and between cards |
 | `FormActions` | Form footer: Delete (when `isEditing` and `onDelete` is passed) + primary "Add" / "Save Changes"; optional `disabled` and a `hint` under them |
 | `AffixInput` | A `.field` input with `prefix` (e.g. `$`) or `suffix` (e.g. `%`) drawn inside it. `$` inputs get the placeholder `0.00` and `%` ones `0` unless given another; other props go to the `<input>`, `className` to the wrapper |
 | `NotesField` | The Notes textarea `form-section` at the bottom of a form |

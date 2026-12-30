@@ -215,6 +215,7 @@ function Home() {
       <PageHeader
         title="Home"
         count={loaded ? payments.length : null}
+        shownCount={filteredPayments.length}
         search={search}
         onSearchChange={setSearch}
         searchPlaceholder="Search..."

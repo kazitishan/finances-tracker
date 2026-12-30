@@ -98,6 +98,7 @@ function Insurance() {
       <PageHeader
         title="Insurance"
         count={loaded ? policies.length : null}
+        shownCount={filteredPolicies.length}
         search={search}
         onSearchChange={setSearch}
         filters={filters}

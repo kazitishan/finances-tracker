@@ -82,6 +82,7 @@ function OtherExpenses() {
       <PageHeader
         title="Other Expenses"
         count={loaded ? expenses.length : null}
+        shownCount={filteredExpenses.length}
         search={search}
         onSearchChange={setSearch}
         filters={filters}

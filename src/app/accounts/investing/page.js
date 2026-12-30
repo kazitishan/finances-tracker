@@ -90,6 +90,7 @@ function InvestmentAccounts() {
       <PageHeader
         title="Investing"
         count={loaded ? accounts.length : null}
+        shownCount={filteredAccounts.length}
         search={search}
         onSearchChange={setSearch}
         searchPlaceholder="Search investment accounts..."

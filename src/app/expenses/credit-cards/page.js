@@ -160,6 +160,7 @@ function CreditCards() {
       <PageHeader
         title="Credit Cards"
         count={loaded ? cards.length : null}
+        shownCount={filteredCards.length}
         search={search}
         onSearchChange={setSearch}
         filters={filters}

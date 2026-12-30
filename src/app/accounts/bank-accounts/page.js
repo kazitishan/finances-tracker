@@ -79,6 +79,7 @@ function BankAccounts() {
       <PageHeader
         title="Bank Accounts"
         count={loaded ? accounts.length : null}
+        shownCount={filteredAccounts.length}
         search={search}
         onSearchChange={setSearch}
         filters={filters}

@@ -97,7 +97,6 @@ function Subscriptions() {
 
   // Paused subscriptions cost nothing, and aren't in the total count, until they're resumed.
   const activeSubscriptions = subscriptions.filter((subscription) => !subscription.paused);
-  const pausedCount = subscriptions.length - activeSubscriptions.length;
 
   const monthlyTotal = activeSubscriptions
     .filter((subscription) => subscription.billingCycle !== "year" && subscription.cost)
@@ -137,20 +136,22 @@ function Subscriptions() {
     filters.matches(subscription) && matchesSearch([subscription.name, subscription.subscription, typeLabel(subscription.type, subscription.otherType)], search)
   );
 
+  // Paused matches stay out of the count, unless they're all a filter or search finds (like Status: Paused).
+  const activeShown = filteredSubscriptions.filter((subscription) => !subscription.paused).length;
+  const isNarrowed = filters.activeCount > 0 || search.trim() !== "";
+  const shownCount = isNarrowed && activeShown === 0 ? filteredSubscriptions.length : activeShown;
+
   return (
     <div>
       <PageHeader
         title="Subscriptions"
         count={loaded ? activeSubscriptions.length : null}
+        shownCount={shownCount}
         searchable={subscriptions.length > 0}
         search={search}
         onSearchChange={setSearch}
         filters={filters}
         stats={[
-          {
-            label: "Paused",
-            value: pausedCount,
-          },
           {
             label: "Monthly Total",
             value: monthlyTotal > 0 ? formatCurrency(monthlyTotal) : null,

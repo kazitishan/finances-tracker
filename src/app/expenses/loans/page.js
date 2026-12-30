@@ -142,6 +142,7 @@ function Loans() {
       <PageHeader
         title="Loans"
         count={loaded ? loans.length : null}
+        shownCount={filteredLoans.length}
         search={search}
         onSearchChange={setSearch}
         filters={filters}

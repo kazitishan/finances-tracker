@@ -76,6 +76,7 @@ function Passwords() {
       <PageHeader
         title="Password Manager"
         count={loaded ? logins.length : null}
+        shownCount={sortedLogins.length}
         description="Editing a login updates every item that uses it."
         search={search}
         onSearchChange={setSearch}

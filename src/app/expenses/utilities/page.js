@@ -97,6 +97,7 @@ function Utilities() {
       <PageHeader
         title="Utilities"
         count={loaded ? utilities.length : null}
+        shownCount={filteredUtilities.length}
         search={search}
         onSearchChange={setSearch}
         filters={filters}
