@@ -3,12 +3,14 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { typeLabel } from "@/components/dropdowns/TypeDropdown";
+import PaymentMethodCard from "@/components/info/PaymentMethodCard";
 import AddIncomeStreamModal from "@/components/modals/AddIncomeStreamModal";
 import { useToast } from "@/components/ToastProvider";
-import { ArrowLeftIcon, ArrowUpRightIcon, CheckIcon, ChevronRightIcon, PencilIcon, PlusIcon, XIcon } from "@/components/ui/icons";
+import { ArrowLeftIcon, ArrowUpRightIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, PencilIcon, PlusIcon, XIcon } from "@/components/ui/icons";
 import AffixInput from "@/components/ui/AffixInput";
+import DetailRow from "@/components/ui/DetailRow";
 import PageHeader from "@/components/ui/PageHeader";
-import { formatCurrency, inputClasses, months, onlyDecimal } from "@/lib/formUtils";
+import { formatCurrency, inputClasses, maskLast4, months, onlyDecimal } from "@/lib/formUtils";
 import { incomeFrequencies, isEstimated, nextPayday, paidInMonth, split401k, takeHomeInMonth } from "@/lib/incomeStreams";
 import { getBankAccounts } from "@/util/getBankAccounts";
 import { getUserInfo } from "@/util/getUserInfo";
@@ -183,38 +185,90 @@ function StatTile({ label, value, tone }) {
   );
 }
 
-// "Biweekly · Next Paycheck: Wed, Nov 11", or just the frequency when the stream has no pay date yet.
-function scheduleLabel(stream) {
-  const frequency = incomeFrequencies.find((frequency) => frequency.value === stream.frequency)?.label;
-  const next = nextPayday(stream);
-  const nextLabel = next && `Next Paycheck: ${next.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}`;
-  return [frequency, nextLabel].filter(Boolean).join(" · ");
-}
-
-function amountLabel(stream) {
-  return isEstimated(stream)
-    ? `${formatCurrency(stream.monthlyEstimate)} estimated per month`
-    : `${formatCurrency(stream.paycheckAmount)} per paycheck`;
-}
-
-// "401K: $240.00 / mo · Employer match: $160.00 / mo", or null without a contribution.
-function label401k(stream) {
-  const { contribution, match } = split401k(stream, paidInMonth(stream));
-  if (contribution <= 0) return null;
-  return [
-    `401K: ${formatCurrency(contribution)} / mo`,
-    match > 0 && `Employer match: ${formatCurrency(match)} / mo`,
-  ].filter(Boolean).join(" · ");
-}
-
-// "Direct Deposit to Chase Checking", or just the payment type when there's no account to name.
-function paymentLabel(stream, bankAccounts) {
+// How a stream is paid: the bank account a direct deposit goes to, boxed like a payment method, or just the payment type
+// when there's no account to show.
+function PaidBy({ stream, bankAccounts }) {
   const type = typeLabel(stream.paymentType, stream.otherPaymentType);
   const account = stream.paymentType === "Direct Deposit" && bankAccounts.find((account) => account.id === stream.bankAccount);
-  return account ? `${type} to ${itemName("bank-accounts", account)}` : type;
+  if (!account) return <DetailRow label="Paid By" value={type} />;
+
+  return (
+    <PaymentMethodCard
+      title="Paid By"
+      image={account.img}
+      imageAlt={account.bank}
+      name={itemName("bank-accounts", account)}
+      detail={[type, account.accountNumber && maskLast4(account.accountNumber)].filter(Boolean).join(" · ")}
+    />
+  );
 }
 
-// The income streams, each with what it pays this month after any 401K contribution. Adding and editing happen in AddIncomeStreamModal.
+// One income stream: its name and what it pays this month after any 401K contribution. Clicking it shows the rest, and Edit.
+function IncomeStreamRow({ stream, bankAccounts, onEdit }) {
+  const [expanded, setExpanded] = useState(false);
+  const frequency = incomeFrequencies.find((frequency) => frequency.value === stream.frequency)?.label;
+  const next = nextPayday(stream);
+  const { contribution, match } = split401k(stream, paidInMonth(stream));
+
+  return (
+    <li className="rounded-lg border border-[var(--border-strong)] text-sm">
+      <div className="flex cursor-pointer items-center gap-3 px-3 py-2" onClick={() => setExpanded((prev) => !prev)}>
+        <span className="min-w-0 flex-1 truncate">{stream.name}</span>
+        <span className="tabular-nums">{formatCurrency(takeHomeInMonth(stream))}</span>
+        {expanded && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onEdit(stream);
+            }}
+            className="icon-btn"
+            aria-label={`Edit ${stream.name}`}
+          >
+            <PencilIcon size={14} />
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setExpanded((prev) => !prev);
+          }}
+          className="icon-btn"
+          aria-label={`Toggle details for ${stream.name}`}
+          aria-expanded={expanded}
+        >
+          <span className="block transition-transform duration-200" style={{ transform: expanded ? "rotate(180deg)" : "none" }}>
+            <ChevronDownIcon />
+          </span>
+        </button>
+      </div>
+
+      <div className="expand" data-open={expanded}>
+        <div inert={!expanded}>
+          <div className="mx-3 mb-2 border-t border-[var(--border)] pt-2">
+            <DetailRow label="Type" value={typeLabel(stream.type, stream.otherType)} />
+            <DetailRow label="Frequency" value={frequency} />
+            <DetailRow
+              label="Next Paycheck"
+              value={next?.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}
+            />
+            {isEstimated(stream) ? (
+              <DetailRow label="Monthly Estimate" value={formatCurrency(stream.monthlyEstimate)} />
+            ) : (
+              <DetailRow label="Paycheck" value={formatCurrency(stream.paycheckAmount)} />
+            )}
+            <DetailRow label="401K Contribution" value={contribution > 0 ? `${formatCurrency(contribution)} / mo` : null} />
+            <DetailRow label="Employer Match" value={match > 0 ? `${formatCurrency(match)} / mo` : null} />
+            <PaidBy stream={stream} bankAccounts={bankAccounts} />
+          </div>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+// The income streams and their total for the month. Adding and editing happen in AddIncomeStreamModal.
 function IncomeStreamList({ streams, bankAccounts, onAdd, onEdit }) {
   const total = sum(streams.map((stream) => takeHomeInMonth(stream)));
 
@@ -228,22 +282,7 @@ function IncomeStreamList({ streams, bankAccounts, onAdd, onEdit }) {
       {streams.length > 0 ? (
         <ul className="mt-3 flex flex-col gap-2">
           {streams.map((stream) => (
-            <li key={stream.id} className="flex items-center gap-3 rounded-lg border border-[var(--border-strong)] p-3 text-sm">
-              <div className="min-w-0 flex-1">
-                <div className="truncate">{stream.name}</div>
-                <div className="truncate text-xs text-muted">
-                  {[typeLabel(stream.type, stream.otherType), scheduleLabel(stream)].filter(Boolean).join(" · ")}
-                </div>
-                <div className="truncate text-xs text-muted">
-                  {[amountLabel(stream), paymentLabel(stream, bankAccounts)].filter(Boolean).join(" · ")}
-                </div>
-                {label401k(stream) && <div className="truncate text-xs text-muted">{label401k(stream)}</div>}
-              </div>
-              <span className="tabular-nums">{formatCurrency(takeHomeInMonth(stream))}</span>
-              <button type="button" onClick={() => onEdit(stream)} className="icon-btn" aria-label={`Edit ${stream.name}`}>
-                <PencilIcon size={14} />
-              </button>
-            </li>
+            <IncomeStreamRow key={stream.id} stream={stream} bankAccounts={bankAccounts} onEdit={onEdit} />
           ))}
         </ul>
       ) : (

@@ -1,9 +1,9 @@
 import Image from "next/image";
 import DetailSection from "@/components/ui/DetailSection";
 
-function PaymentMethodCard({ image, imageAlt, name, detail }) {
+function PaymentMethodCard({ title = "Payment Method", image, imageAlt, name, detail }) {
     return (
-        <DetailSection title="Payment Method">
+        <DetailSection title={title}>
             <div className="flex items-center gap-3 rounded-xl p-2.5 bg-[var(--surface-hover)] border border-[var(--border)]">
                 <div className="logo-tile" style={{ width: "2rem", height: "2rem" }}>
                     {image && (
