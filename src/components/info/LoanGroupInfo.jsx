@@ -15,13 +15,21 @@ function totalOf(amounts) {
     return known.length > 0 ? known.reduce((sum, amount) => sum + amount, 0) : null;
 }
 
-function Fact({ label, value, detail }) {
+// `image` is an optional logo shown before the value.
+function Fact({ label, value, detail, image, imageAlt }) {
     return (
         <div className="min-w-0">
             <dt className="text-xs text-muted">{label}</dt>
-            <dd className="truncate text-sm font-medium tabular-nums" title={value}>
-                {value}
-                {detail && <span className="font-normal text-muted"> {detail}</span>}
+            <dd className="flex items-center gap-1.5 text-sm font-medium tabular-nums" title={value}>
+                {image && (
+                    <span className="logo-tile shrink-0" style={{ width: "1.25rem", height: "1.25rem", borderRadius: "0.25rem" }}>
+                        <Image src={image} alt={imageAlt || ""} width={20} height={20} className="h-full w-full object-cover" />
+                    </span>
+                )}
+                <span className="min-w-0 truncate">
+                    {value}
+                    {detail && <span className="font-normal text-muted"> {detail}</span>}
+                </span>
             </dd>
         </div>
     );
@@ -29,7 +37,7 @@ function Fact({ label, value, detail }) {
 
 // A loan group as one card: its loans' total remaining, the one payment that goes toward all of them, and each loan
 // as a row that opens for its details. The header hides and shows the rows, and Edit with them. `loans` are all the group's loans and
-// `shownLoans` the ones the page's search and filters leave. `bankAccounts` are the user's, to name the payment method.
+// `shownLoans` the ones the page's search and filters leave. `bankAccounts` are the user's, to show the payment method.
 function LoanGroupInfo({ group, loans, shownLoans, bankAccounts = [], onEdit, onEditLoan }) {
     const [expanded, setExpanded] = useState(true);
 
@@ -48,6 +56,8 @@ function LoanGroupInfo({ group, loans, shownLoans, bankAccounts = [], onEdit, on
             label: "Payment Method",
             value: itemName("bank-accounts", account),
             detail: account.accountNumber && maskLast4(account.accountNumber),
+            image: account.img,
+            imageAlt: account.bank,
         },
         interest !== null && { label: "Estimated Interest", value: formatCurrency(interest), detail: "so far" },
     ].filter(Boolean);

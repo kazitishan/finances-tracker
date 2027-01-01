@@ -274,9 +274,12 @@ function IncomeStreamList({ streams, bankAccounts, onAdd, onEdit }) {
 
   return (
     <section className="card flex flex-col p-5">
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         <h2 className="font-semibold">Income Streams</h2>
-        <span className="text-sm tabular-nums text-muted">{formatCurrency(total)} / mo</span>
+        <button type="button" onClick={onAdd} className="btn btn-primary">
+          <PlusIcon size={14} />
+          Add
+        </button>
       </div>
 
       {streams.length > 0 ? (
@@ -291,10 +294,11 @@ function IncomeStreamList({ streams, bankAccounts, onAdd, onEdit }) {
         </p>
       )}
 
-      <button type="button" onClick={onAdd} className="btn btn-primary mt-4 self-start">
-        <PlusIcon size={14} />
-        Add
-      </button>
+      {streams.length > 0 && (
+        <div className="mt-3 text-right text-sm text-muted">
+          Total: <span className="font-medium tabular-nums text-[var(--foreground)]">{formatCurrency(total)} / mo</span>
+        </div>
+      )}
     </section>
   );
 }
