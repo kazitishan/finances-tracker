@@ -28,7 +28,7 @@ function showGroup(payment) {
 }
 
 function buildPayments(cards, subscriptions, bankAccounts, loans, loanGroups, policies, investmentAccounts, utilities, userInfo) {
-  const paychecks = userInfo["income-streams"].map((stream) => ({
+  const paychecks = userInfo["income-streams"].filter((stream) => !stream.paused).map((stream) => ({
     id: `paycheck-${stream.id}`,
     kind: "Paycheck",
     type: "Income Streams",

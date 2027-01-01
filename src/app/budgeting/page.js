@@ -10,6 +10,7 @@ import { ArrowLeftIcon, ArrowUpRightIcon, CheckIcon, ChevronDownIcon, ChevronRig
 import AffixInput from "@/components/ui/AffixInput";
 import DetailRow from "@/components/ui/DetailRow";
 import PageHeader from "@/components/ui/PageHeader";
+import PauseButton from "@/components/ui/PauseButton";
 import { formatCurrency, inputClasses, maskLast4, months, onlyDecimal } from "@/lib/formUtils";
 import { incomeFrequencies, isEstimated, nextPayday, paidInMonth, split401k, takeHomeInMonth } from "@/lib/incomeStreams";
 import { getBankAccounts } from "@/util/getBankAccounts";
@@ -48,6 +49,7 @@ const TONE_CLASSES = { danger: "text-[var(--danger)]", positive: "text-[var(--ac
 
 // Additional expenses are stored as one-key objects: { "<name>": <monthly amount> }.
 const entryOf = (entry) => Object.entries(entry)[0];
+const activeStreams = (streams) => streams.filter((stream) => !stream.paused);
 const sum = (amounts) => amounts.reduce((total, amount) => total + amount, 0);
 const percentOf = (amount, total) => (total > 0 ? `${Math.round((amount / total) * 100)}%` : "–");
 
@@ -203,18 +205,24 @@ function PaidBy({ stream, bankAccounts }) {
   );
 }
 
-// One income stream: its name and what it pays this month after any 401K contribution. Clicking it shows the rest, and Edit.
-function IncomeStreamRow({ stream, bankAccounts, onEdit }) {
+// One income stream: its name and what it pays this month after any 401K contribution. Clicking it shows the rest, and the
+// Pause and Edit buttons. A paused stream is greyed out, and shows what it would pay.
+function IncomeStreamRow({ stream, bankAccounts, onTogglePaused, onEdit }) {
   const [expanded, setExpanded] = useState(false);
   const frequency = incomeFrequencies.find((frequency) => frequency.value === stream.frequency)?.label;
-  const next = nextPayday(stream);
+  const paused = Boolean(stream.paused);
+  const next = paused ? null : nextPayday(stream);
   const { contribution, match } = split401k(stream, paidInMonth(stream));
 
   return (
-    <li className="rounded-lg border border-[var(--border-strong)] text-sm">
+    <li className={`rounded-lg border border-[var(--border-strong)] text-sm ${paused ? "border-dashed text-muted" : ""}`}>
       <div className="flex cursor-pointer items-center gap-3 px-3 py-2" onClick={() => setExpanded((prev) => !prev)}>
-        <span className="min-w-0 flex-1 truncate">{stream.name}</span>
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <span className="truncate">{stream.name}</span>
+          {paused && <span className="chip shrink-0">Paused</span>}
+        </div>
         <span className="tabular-nums">{formatCurrency(takeHomeInMonth(stream))}</span>
+        {expanded && <PauseButton name={stream.name} paused={paused} onToggle={() => onTogglePaused(stream)} />}
         {expanded && (
           <button
             type="button"
@@ -268,9 +276,9 @@ function IncomeStreamRow({ stream, bankAccounts, onEdit }) {
   );
 }
 
-// The income streams and their total for the month. Adding and editing happen in AddIncomeStreamModal.
-function IncomeStreamList({ streams, bankAccounts, onAdd, onEdit }) {
-  const total = sum(streams.map((stream) => takeHomeInMonth(stream)));
+// The income streams and their total for the month, which leaves out paused ones. Adding and editing happen in AddIncomeStreamModal.
+function IncomeStreamList({ streams, bankAccounts, onAdd, onTogglePaused, onEdit }) {
+  const total = sum(activeStreams(streams).map((stream) => takeHomeInMonth(stream)));
 
   return (
     <section className="card flex flex-col p-5">
@@ -285,7 +293,13 @@ function IncomeStreamList({ streams, bankAccounts, onAdd, onEdit }) {
       {streams.length > 0 ? (
         <ul className="mt-3 flex flex-col gap-2">
           {streams.map((stream) => (
-            <IncomeStreamRow key={stream.id} stream={stream} bankAccounts={bankAccounts} onEdit={onEdit} />
+            <IncomeStreamRow
+              key={stream.id}
+              stream={stream}
+              bankAccounts={bankAccounts}
+              onTogglePaused={onTogglePaused}
+              onEdit={onEdit}
+            />
           ))}
         </ul>
       ) : (
@@ -484,11 +498,16 @@ export default function BudgetingPage() {
     );
   }
 
+  async function toggleStreamPaused(stream) {
+    const paused = !stream.paused;
+    if (await saveStream({ ...stream, paused })) showToast(paused ? "Paused" : "Resumed");
+  }
+
   function deleteStream(id) {
     return updateList("income-streams", incomeStreams.filter((stream) => stream.id !== id));
   }
 
-  const income = sum(incomeStreams.map((stream) => takeHomeInMonth(stream)));
+  const income = sum(activeStreams(incomeStreams).map((stream) => takeHomeInMonth(stream)));
   const accountSlices = CATEGORIES.map((category) => ({
     ...category,
     amount: sum(expenses[category.key].map((item) => item.amount)),
@@ -645,6 +664,7 @@ export default function BudgetingPage() {
           streams={incomeStreams}
           bankAccounts={bankAccounts}
           onAdd={() => openIncomeModal(null)}
+          onTogglePaused={toggleStreamPaused}
           onEdit={openIncomeModal}
         />
         <AmountList

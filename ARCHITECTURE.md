@@ -299,7 +299,7 @@ Files created before utilities, other expenses or loan groups existed have no ke
 - Empty fields are stored as `""`, not omitted. Each modal's `initialFormState` defines every key.
 - Each item gets `id: crypto.randomUUID()` on the server when it's added.
 - **Updates replace the whole item.** `PUT` sends the full form, and the server stores `{ ...updates, id }`; it doesn't merge with the old object.
-- Exceptions to "strings only": `recurringInvestments`, `disbursements` and `contributions` are arrays, a subscription's `paused` is a boolean, and additional expense amounts are real numbers.
+- Exceptions to "strings only": `recurringInvestments`, `disbursements` and `contributions` are arrays, a subscription's or income stream's `paused` is a boolean, and additional expense amounts are real numbers.
 
 ### Item schemas
 
@@ -560,6 +560,7 @@ Each additional expense is a **one-key object** `{ "<name>": <monthly amount> }`
 | `paymentType` | `Direct Deposit`, `Check`, `Cash`, `Other`, or `""` |
 | `otherPaymentType` | free text, used when `paymentType === "Other"` |
 | `bankAccount` | **bank account `id`** the deposit goes to; only shown for Direct Deposit |
+| `paused` | boolean, `false` by default; missing on streams saved before this field existed, which also means not paused. Set by the row's Pause / Resume button, not the form, which only carries it through a save. A paused stream keeps its details but is left out of Budgeting's income and Home. Taxes still counts it |
 
 The form can't be saved without a name and an amount above 0 (or with the same day picked twice for `twice-monthly`, or a 401K percentage over 100, which `isIncomeStream` also rejects). The frequency and paydays are optional.
 
@@ -1028,7 +1029,7 @@ Everything coming up, soonest first. It fetches every category with dates, plus 
 | Insurance | Insurance payment | same as subscription, using `premium` | `premium` |
 | Utility | Utility payment | same as subscription | `cost` |
 | Recurring investment | Recurring investment | `nextInvestmentDate()` | `amount` |
-| Income stream with a payday | Paycheck (suitcase picture, links to Budgeting) | `nextPayday()` | `paycheckAmount` less the 401K contribution; — for estimated income, since a monthly estimate says nothing about one payout |
+| Income stream with a payday that isn't `paused` | Paycheck (suitcase picture, links to Budgeting) | `nextPayday()` | `paycheckAmount` less the 401K contribution; — for estimated income, since a monthly estimate says nothing about one payout |
 | `credit-score-reminder` set | Reminder: "Enter your FICO score" (gauge icon, links to Credit Cards) | `nextScoreReminder()`: the next first or last day of a month (today included) **whose score hasn't been entered yet**, so entering this month's score early moves it to next month | — |
 | Always | Tax Day: "File your *<year before>* taxes" (file icon, links to [Taxes](#taxes-taxes)) | `nextTaxDay()` in [taxInfo.js](src/lib/taxInfo.js): April 15, moved to the next weekday when it falls on a weekend (`taxDay(year)`), this year's until it passes (today included), then next year's. Federal holidays such as D.C.'s Emancipation Day aren't accounted for | — |
 
@@ -1164,7 +1165,7 @@ The rules. A form is **listed** when the first column's data exists; its **condi
 
 Roth IRA, Traditional IRA, 401K, HSA, 529 Plan and Pension accounts get none of the investment forms: what happens inside them isn't reported until money is taken out.
 
-The yearly income in the reasons is `yearlyIncome()`: `paidInMonth()` summed over the tax year's twelve months, as if paid all year at the current pay, before any 401K contribution. Bank accounts have no balance and loan payments have no dates, so 1099-INT and 1098-E can't be more than "maybe". Sales and dividends aren't tracked at all, so every investment form is "maybe".
+The yearly income in the reasons is `yearlyIncome()`: `paidInMonth()` summed over the tax year's twelve months, as if paid all year at the current pay, before any 401K contribution. A `paused` stream is treated like any other, since pay from before the pause still needs its forms and there's no record of when it was paused. Bank accounts have no balance and loan payments have no dates, so 1099-INT and 1098-E can't be more than "maybe". Sales and dividends aren't tracked at all, so every investment form is "maybe".
 
 ### FIRE Flowchart: `/fire`
 
@@ -1200,7 +1201,7 @@ On success it toasts "Profile deleted" and `deleteProfile` signs out, so the app
 
 The title is "*<Current month>* Budgeting". It loads `user-info` and `getMonthlyExpenses()` (this month), and renders only its `PageHeader` title until both arrive. It also loads bank accounts, to name where direct deposits go.
 
-- **Income Streams** and **Additional Expenses** cards, stacked with Income Streams on top. Income streams are added, edited and deleted through [AddIncomeStreamModal](src/components/modals/AddIncomeStreamModal.jsx). The Add button is in the card's top right corner, and the monthly total is below the streams, on the right (hidden when there are none). Each stream is a bordered row (same `--border-strong` as `.field`, no picture) showing only its name and what it pays this month after any 401K contribution. Clicking it expands it (`IncomeStreamRow`) to show the Edit button, its type, frequency (or "No set schedule"), next paycheck, paycheck or monthly estimate, 401K contribution and employer match this month (if it has a contribution), and how it's paid: a direct deposit's bank account in a `PaymentMethodCard`, otherwise a plain row with the payment type. Additional expenses are `name + $amount` rows added, removed and edited inline: the pencil turns a row into inputs, where Enter or the check saves and Escape or the X cancels. A row needs a name and an amount above 0, the same as adding one. Changes save immediately, **optimistically**, and roll back with a "Couldn't save" toast on failure.
+- **Income Streams** and **Additional Expenses** cards, stacked with Income Streams on top. Income streams are added, edited and deleted through [AddIncomeStreamModal](src/components/modals/AddIncomeStreamModal.jsx). The Add button is in the card's top right corner, and the monthly total is below the streams, on the right (hidden when there are none). Each stream is a bordered row (same `--border-strong` as `.field`, no picture) showing only its name and what it pays this month after any 401K contribution. Clicking it expands it (`IncomeStreamRow`) to show the Edit button, its type, frequency (or "No set schedule"), next paycheck, paycheck or monthly estimate, 401K contribution and employer match this month (if it has a contribution), and how it's paid: a direct deposit's bank account in a `PaymentMethodCard`, otherwise a plain row with the payment type. The pause button before Edit saves the stream with `paused: true` right away (`toggleStreamPaused`), as on [Subscriptions](#subscriptions-expensessubscriptions): the row stays in place but turns grey and dashed with a "Paused" tag, still shows what it would pay, hides its next paycheck, and has a **Resume** button once expanded. Paused streams are left out of the total and the chart's income. Additional expenses are `name + $amount` rows added, removed and edited inline: the pencil turns a row into inputs, where Enter or the check saves and Escape or the X cancels. A row needs a name and an amount above 0, the same as adding one. Changes save immediately, **optimistically**, and roll back with a "Couldn't save" toast on failure.
 - **From Your Accounts**: this month's per-item costs, grouped by Subscriptions, Loans, Insurance, Investments, Utilities and Annual Fees, each with a link to its page. A category only appears if it has at least one item costing something this month, and the whole card is hidden when none do.
 - **Donut chart** (hand-rolled SVG, `Donut` component) plus legend and stat tiles (Income, Spending, Net Cash Flow, which is green when positive and red and negative when spending is more than income).
 - **Opening a category on the chart.** The account categories (Subscriptions, Loans, Insurance, Investments, Utilities, Annual Fees) are `drillable`: clicking their slice, or their legend row (a button with a › chevron), sets `openCategory`. The ring then shows that category's items from `getMonthlyExpenses()` as shares of the category total, in list order; the tiles become **Total**, **Items** and **Share of Income** (or Spending); the center shows the category total and its share of income, or the hovered item and its share of the category. A header row above has **← All spending** (back to the full budget), the category's swatch and name, and a ↗ link to its page. Additional expenses and Net Cash Flow are single amounts, so they don't open. Items take `ITEM_COLORS` (the categories' colors, then `ADDITIONAL_COLORS`, the same order as the full chart), so neighbors stay distinguishable. Switching views fades the chart in again (keyed wrapper) and clears the hover.
@@ -1208,7 +1209,7 @@ The title is "*<Current month>* Budgeting". It loads `user-info` and `getMonthly
 Calculation:
 
 ```
-income    = Σ takeHomeInMonth(income stream)    // monthly estimate, or paycheck × paydays this month, less the 401K contribution
+income    = Σ takeHomeInMonth(income stream that isn't paused)    // monthly estimate, or paycheck × paydays this month, less the 401K contribution
 spending  = Σ subscriptions + loans + insurance + investments + utilities + annual fees (this month)  +  Σ additional expenses
 leftOver  = income − spending
 slices    = [Subscriptions, Loans, Insurance, Investments, Utilities, Annual Fees, …additional, Net Cash Flow (if > 0)]  (zero slices hidden)
@@ -1277,6 +1278,7 @@ Paydays are **not** moved for weekends or holidays: a stream set to the 15th pay
 - `split401k(stream, pay)` splits one paycheck or a month's pay into `{ contribution, match, takeHome }`: `contribution = pay × contribution401k%`, `match = pay × min(contribution401k, match401k)%`, `takeHome = pay − contribution`. The IRS yearly limit isn't applied.
 - `takeHomeInMonth(stream, date)` is the `takeHome` of `paidInMonth`, and is what Budgeting counts as income. The contribution isn't also a spending slice. A recurring investment on a 401K account still counts as spending, so entering the same contribution in both places deducts it twice.
 - **A fixed paycheck with no payday filled in uses `TYPICAL_PAYCHECKS`** instead of counting: weekly × 4, biweekly × 2, twice-monthly × 2, monthly × 1, and no frequency × 1. That's how migrated streams keep their amount.
+- **None of these helpers check `paused`**; Home and Budgeting filter paused streams out first.
 
 ### Monthly cost rules (Budgeting, via [getMonthlyExpenses.js](src/util/getMonthlyExpenses.js))
 
@@ -1333,6 +1335,7 @@ Placeholders are generated from the type: "Select a bank", "Search loan provider
 |---|---|
 | `InfoCard` | Logo tile, title, subtitle (or "—"; left out when it's the same as the title), chips (strings, or `{label, tone:"danger"}`), optional key `stat` `{label, value, caption, lines}` shown in the header and again in the expanded body, where optional `lines` (`[{label, value}]`, the figures that add up to it) sit above it with a total line between, **Open** link (`target=_blank`, `noopener`; `linkHref()` adds `https://` when it was typed without one), Edit pencil (with `action`, only while expanded), chevron. Clicking the header toggles it. The collapsed body is `inert`. If no detail rows render, CSS shows "No other details". `nested` makes it a compact borderless row for inside another card (used by loan groups), with an icon-only Open link. `muted` greys the card out (`data-muted`), and `action` is an extra button before Edit; both are used by subscriptions, for pausing |
 | `Modal` | Backdrop + panel; X, backdrop click and **Escape** close it. Without `onClose` there's no X and neither backdrop nor Escape closes it (used by `NamePromptModal`). A module-level **stack** makes Escape close only the innermost modal. Locks body scroll while open |
+| `PauseButton` | The Pause icon (with a tooltip), or a green **Resume** button when `paused`. Used by subscription cards and income stream rows |
 | `PageHeader` | Title, non-empty stats, optional `description`, optional `actions` (extra buttons placed before the rest, e.g. Loans' New Group), Rearrange + Add buttons (each only when its handler is passed), search + filter row (only when `searchable`, which defaults to count > 0; Subscriptions passes it because its count leaves out paused ones; `searchPlaceholder` defaults to "Search *title*..."), then "N total" below that row: `shownCount`, how many items match the search and filters (`count` stays the full number, so the search row doesn't vanish when nothing matches), with the same `3` spacing above it, below it and between cards |
 | `FormActions` | Form footer: Delete (when `isEditing` and `onDelete` is passed) + primary "Add" / "Save Changes"; optional `disabled` and a `hint` under them |
 | `AffixInput` | A `.field` input with `prefix` (e.g. `$`) or `suffix` (e.g. `%`) drawn inside it. `$` inputs get the placeholder `0.00` and `%` ones `0` unless given another; other props go to the `<input>`, `className` to the wrapper |

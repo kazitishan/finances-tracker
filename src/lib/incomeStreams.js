@@ -2,7 +2,7 @@ import { countInMonth, isInvestmentDay, nextMatchingDate } from "@/lib/recurring
 
 // An income stream is saved in user-info as
 // { id, name, type, otherType, frequency, dayOfWeek, startDate, dayOfMonth, secondDayOfMonth, amountType,
-//   paycheckAmount, monthlyEstimate, contribution401k, match401k, paymentType, otherPaymentType, bankAccount }:
+//   paycheckAmount, monthlyEstimate, contribution401k, match401k, paymentType, otherPaymentType, bankAccount, paused }:
 // - `frequency` is one of incomeFrequencies, and like the payday fields below it's optional, for income like gig
 //   work that's paid out whenever; "weekly" and "biweekly" use `dayOfWeek` and `startDate` the same way recurring
 //   investments do, which is why they share those field names and schedule helpers,
@@ -12,7 +12,9 @@ import { countInMonth, isInvestmentDay, nextMatchingDate } from "@/lib/recurring
 //   `monthlyEstimate` is what the user expects to make in a month,
 // - `contribution401k` is the percent of that pay the user puts in a 401K, which comes out of their income, and
 //   `match401k` the most their employer matches, also as a percent of pay. Both are optional,
-// - `bankAccount` is the id of the bank account a direct deposit goes to.
+// - `bankAccount` is the id of the bank account a direct deposit goes to,
+// - `paused` is true while the stream isn't paying. It keeps its details but is left out of the budget and Home. The
+//   helpers below ignore it, so they still say what the stream pays when it isn't paused.
 // Paydays aren't moved for weekends or holidays; the stream is paid on the day it says.
 
 export const incomeFrequencies = [
@@ -40,6 +42,7 @@ export const emptyIncomeStream = {
     paymentType: "",
     otherPaymentType: "",
     bankAccount: "",
+    paused: false,
 };
 
 // Roughly how many paychecks a month each frequency means, for streams with no payday filled in. A paycheck
