@@ -168,6 +168,7 @@ Consequences:
     │   ├── ProfileProvider.jsx           Loads the signed-in profile; ProfileGate shows pages or the picker
     │   ├── ProfilePicker.jsx             Sign in to a profile or create one (shown at "/" while signed out)
     │   ├── LoginFields.jsx               Username/password inputs + saved-login picker
+    │   ├── MortgageContributionFields.jsx Editor for who covers a mortgage's monthly payment
     │   ├── LoanDisbursementFields.jsx    Editor for a loan's disbursements (loan groups: modals/AddLoanGroupModal, info/LoanGroupInfo)
     │   ├── RecurringInvestmentFields.jsx Editor for an account's recurring investments
     │   ├── CreditScoreCard.jsx           FICO score chart, add form and history (Credit Cards page)
@@ -296,7 +297,7 @@ Files created before utilities, other expenses or loan groups existed have no ke
 - Empty fields are stored as `""`, not omitted. Each modal's `initialFormState` defines every key.
 - Each item gets `id: crypto.randomUUID()` on the server when it's added.
 - **Updates replace the whole item.** `PUT` sends the full form, and the server stores `{ ...updates, id }`; it doesn't merge with the old object.
-- Exceptions to "strings only": `recurringInvestments` and `disbursements` are arrays, a subscription's `paused` is a boolean, and additional expense amounts are real numbers.
+- Exceptions to "strings only": `recurringInvestments`, `disbursements` and `contributions` are arrays, a subscription's `paused` is a boolean, and additional expense amounts are real numbers.
 
 ### Item schemas
 
@@ -374,11 +375,22 @@ Other expenses and loan groups have no platform field, picture or login, so they
 | `repaymentStart` | `"YYYY-MM-DD"` \| `""`. Only for subsidized federal student loans (`isSubsidized()`, same file): the date the government stops paying the interest (end of school, grace period or deferment). Cleared by the form when the loan stops being subsidized |
 | `amountLoaned`, `interestAmount`, `amountPaid`, `monthlyPayment` | decimal strings (dollars) |
 | `interestRate` | decimal string (percent) |
+| `purchasePrice`, `downPayment` | decimal strings (dollars). **Mortgages only** (`isMortgage()`), like the next three rows. Loans saved before these fields existed have none |
+| `termYears`, `startDate` | loan length in years (decimal string), and `"YYYY-MM-DD"`, the date the **first payment** was due |
+| `personalContribution` | decimal string: what the user pays toward `monthlyPayment` themselves. `""` means whatever `contributions` leave |
+| `contributions` | array of `{ "id": "uuid (created in the browser)", "name": "Partner", "amount": "800" }`: the other people or ways that cover the monthly mortgage. Either value can be `""` |
 | `paymentDay` | `"1"`–`"28"` |
 | `paymentMethod` | **bank account `id`** the payments come from (plain id, like a credit card's; see [§11](#11-cross-item-references)) or `""`. Loans saved before this field existed have none |
 | `disbursements` | array of `{ "id": "uuid (created in the browser)", "date": "YYYY-MM-DD", "amount": "5000" }`, any number of them. Either value can be `""`. Loans saved before this field existed have none. They don't change `amountLoaned` or amount remaining; the only calculation they feed is estimated interest, below |
 
 Amount remaining = `amountLoaned + interestAmount − amountPaid` (`amountRemaining()` in [LoanInfo.jsx](src/components/info/LoanInfo.jsx)); it's `null` if `amountLoaned` is empty.
+
+**Mortgages** work differently (all in [loans.js](src/lib/loans.js)):
+- The form and card add Purchase Price, Down Payment, Loan Length, Start Date and the contributions, call `monthlyPayment` "Monthly Mortgage" and `amountPaid` "Principal Paid", and hide Amount Loaned, Interest Amount and Disbursements. Hidden values stay stored but are ignored, so there's no estimated interest and amount remaining is `amountBorrowed()` less the principal paid.
+- `amountBorrowed()` is `purchasePrice − downPayment` (`null` without a price), never `amountLoaned`. The card shows it as Amount Loaned.
+- **Principal paid** is `amountPaid` if it's entered, otherwise an estimate from `mortgageSchedule()`, so it stays current by itself. That's a standard fixed-rate schedule: `payment = P × r / (1 − (1 + r)^−n)`, with every payment due since `startDate` (today's included) assumed made on time. It also gives the scheduled payoff month, interest paid so far (shown only while principal is estimated) and total interest. It needs a price, rate and length, plus a start date for anything "so far", and doesn't handle extra payments or rate changes.
+- `monthlyPayment` is the whole mortgage, but **only the user's part counts** in the Loans page totals, Home and Budgeting: `ownMonthlyPayment()`, which is `personalContribution`, or `monthlyPayment` less the contributions (at least 0) when that's empty. `mortgageCoverage()` also returns the `gap` no one covers, which the form and card point out.
+- In a loan group, the group's payment replaces all of this, so the monthly fields and contributions are hidden.
 
 Estimated interest (`estimatedInterest()` in the same file) is simple interest so far, on a 365-day year. It's display only: `interestAmount` is still typed in by hand, and amount remaining uses that.
 
@@ -996,7 +1008,7 @@ Everything coming up, soonest first. It fetches every category with dates, plus 
 | Subscription that isn't `paused` | Subscription payment | monthly: next `billingDay`; yearly: next `billingMonth`/`billingDay` | `cost` |
 | Bank account | Interest payment | next first or last day of the month (`interestPaymentDate`) | — |
 | Loan group (with at least one loan) | Loan payment, named after the group, with its first loan's picture | next group `paymentDay` | group `monthlyPayment` |
-| Loan in no group | Loan payment | next `paymentDay` | `monthlyPayment` |
+| Loan in no group | Loan payment | next `paymentDay` | `monthlyPayment`, or just the user's part of a mortgage |
 | Insurance | Insurance payment | same as subscription, using `premium` | `premium` |
 | Utility | Utility payment | same as subscription | `cost` |
 | Recurring investment | Recurring investment | `nextInvestmentDate()` | `amount` |
@@ -1256,7 +1268,7 @@ Paydays are **not** moved for weekends or holidays: a stream set to the 15th pay
 | Subscription, monthly | `cost` |
 | Subscription, yearly | full `cost`, **only in its renewal month** (otherwise 0) |
 | Utility | same as subscription (`billedCost` handles subscriptions, utilities and insurance) |
-| Loan in no group | `monthlyPayment` |
+| Loan in no group | `monthlyPayment`, or just the user's part of a mortgage (`ownMonthlyPayment()`) |
 | Loan group | the group's `monthlyPayment`, as one item named after the group (its loans' own payments aren't counted) |
 | Insurance, monthly | `premium` |
 | Insurance, yearly | full `premium`, **only in its renewal month** (otherwise 0) |

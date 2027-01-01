@@ -5,13 +5,14 @@ import Dropdown from "@/components/dropdowns/Dropdown";
 import { dueDates, formatCurrency, inputClasses, onlyDecimal, ordinal } from "@/lib/formUtils";
 import { itemName } from "@/lib/itemNames";
 import LoanDisbursementFields from "@/components/LoanDisbursementFields";
+import MortgageContributionFields from "@/components/MortgageContributionFields";
 import LoginFields from "@/components/LoginFields";
 import Modal from "@/components/ui/Modal";
 import { useSaveItem } from "@/components/useSaveItem";
 import FormActions from "@/components/ui/FormActions";
 import NotesField from "@/components/ui/NotesField";
 import AffixInput from "@/components/ui/AffixInput";
-import { isFederalStudentLoan, isSubsidized } from "@/lib/loans";
+import { isFederalStudentLoan, isMortgage, isSubsidized, mortgageSchedule } from "@/lib/loans";
 
 const initialFormState = {
     name: "",
@@ -24,11 +25,17 @@ const initialFormState = {
     link: "",
     loginUsername: "",
     loginPassword: "",
+    purchasePrice: "",
+    downPayment: "",
+    termYears: "",
+    startDate: "",
     amountLoaned: "",
     interestRate: "",
     interestAmount: "",
     amountPaid: "",
     monthlyPayment: "",
+    personalContribution: "",
+    contributions: [],
     paymentMethod: "",
     paymentDay: "",
     disbursements: [],
@@ -36,7 +43,7 @@ const initialFormState = {
 };
 
 // `group` is the loan group the loan is in, if any. Its payment covers the loan, so the loan's own Monthly Payment,
-// Payment Method and Payment Day are hidden (and kept, in case it leaves the group).
+// Payment Method and Payment Day are hidden (and kept, in case it leaves the group), and so are a mortgage's contributions.
 function AddLoanModal({ isOpen, onClose, itemId, initialData, group, onSaved, onDelete }) {
     const [initialForm] = useState(() => (initialData ? { ...initialFormState, ...initialData } : initialFormState));
     const [form, setForm] = useState(initialForm);
@@ -55,6 +62,9 @@ function AddLoanModal({ isOpen, onClose, itemId, initialData, group, onSaved, on
             return next;
         });
     }
+
+    const mortgage = isMortgage(form);
+    const estimatedPrincipal = mortgageSchedule(form)?.principalPaid;
 
     return (
         <Modal title={itemId ? "Edit Loan" : "Add Loan"} onClose={requestClose}>
@@ -137,14 +147,36 @@ function AddLoanModal({ isOpen, onClose, itemId, initialData, group, onSaved, on
                     onPasswordChange={(value) => updateField("loginPassword", value)}
                 />
 
-                <label className="flex flex-col gap-1">
-                    <span className="field-label">Amount Loaned</span>
-                    <AffixInput
-                        prefix="$"
-                        value={form.amountLoaned}
-                        onChange={(e) => updateField("amountLoaned", onlyDecimal(e.target.value))}
-                    />
-                </label>
+                {mortgage ? (
+                    <>
+                        <label className="flex flex-col gap-1">
+                            <span className="field-label">Purchase Price</span>
+                            <AffixInput
+                                prefix="$"
+                                value={form.purchasePrice}
+                                onChange={(e) => updateField("purchasePrice", onlyDecimal(e.target.value))}
+                            />
+                        </label>
+
+                        <label className="flex flex-col gap-1">
+                            <span className="field-label">Down Payment</span>
+                            <AffixInput
+                                prefix="$"
+                                value={form.downPayment}
+                                onChange={(e) => updateField("downPayment", onlyDecimal(e.target.value))}
+                            />
+                        </label>
+                    </>
+                ) : (
+                    <label className="flex flex-col gap-1">
+                        <span className="field-label">Amount Loaned</span>
+                        <AffixInput
+                            prefix="$"
+                            value={form.amountLoaned}
+                            onChange={(e) => updateField("amountLoaned", onlyDecimal(e.target.value))}
+                        />
+                    </label>
+                )}
 
                 <label className="flex flex-col gap-1">
                     <span className="field-label">Interest Rate</span>
@@ -155,22 +187,59 @@ function AddLoanModal({ isOpen, onClose, itemId, initialData, group, onSaved, on
                     />
                 </label>
 
-                <label className="flex flex-col gap-1">
-                    <span className="field-label">Interest Amount</span>
-                    <AffixInput
-                        prefix="$"
-                        value={form.interestAmount}
-                        onChange={(e) => updateField("interestAmount", onlyDecimal(e.target.value))}
-                    />
-                </label>
+                {mortgage && (
+                    <>
+                        <label className="flex flex-col gap-1">
+                            <span className="field-label">Loan Length (Years)</span>
+                            <input
+                                type="text"
+                                className={inputClasses}
+                                placeholder="30"
+                                value={form.termYears}
+                                onChange={(e) => updateField("termYears", onlyDecimal(e.target.value))}
+                            />
+                        </label>
+
+                        <label className="flex flex-col gap-1">
+                            <span className="field-label">Start Date</span>
+                            <input
+                                type="date"
+                                className={inputClasses}
+                                value={form.startDate}
+                                onChange={(e) => updateField("startDate", e.target.value)}
+                            />
+                            <span className="field-hint">When your first payment was due.</span>
+                        </label>
+                    </>
+                )}
+
+                {!mortgage && (
+                    <label className="flex flex-col gap-1">
+                        <span className="field-label">Interest Amount</span>
+                        <AffixInput
+                            prefix="$"
+                            value={form.interestAmount}
+                            onChange={(e) => updateField("interestAmount", onlyDecimal(e.target.value))}
+                        />
+                    </label>
+                )}
 
                 <label className="flex flex-col gap-1">
-                    <span className="field-label">Amount Paid</span>
+                    <span className="field-label">{mortgage ? "Principal Paid" : "Amount Paid"}</span>
                     <AffixInput
                         prefix="$"
                         value={form.amountPaid}
                         onChange={(e) => updateField("amountPaid", onlyDecimal(e.target.value))}
                     />
+                    {mortgage && (
+                        <span className="field-hint">
+                            {estimatedPrincipal === undefined
+                                ? "What's gone toward the loan itself. Leave it blank to have it estimated from the price, rate, length and start date."
+                                : form.amountPaid === ""
+                                    ? `Left blank, it's estimated and kept up to date: ${formatCurrency(estimatedPrincipal)} so far.`
+                                    : `Used instead of the estimate, ${formatCurrency(estimatedPrincipal)}. Clear it to have it kept up to date.`}
+                        </span>
+                    )}
                 </label>
 
                 {group ? (
@@ -186,13 +255,15 @@ function AddLoanModal({ isOpen, onClose, itemId, initialData, group, onSaved, on
                 ) : (
                     <>
                         <label className="flex flex-col gap-1">
-                            <span className="field-label">Monthly Payment</span>
+                            <span className="field-label">{mortgage ? "Monthly Mortgage" : "Monthly Payment"}</span>
                             <AffixInput
                                 prefix="$"
                                 value={form.monthlyPayment}
                                 onChange={(e) => updateField("monthlyPayment", onlyDecimal(e.target.value))}
                             />
                         </label>
+
+                        {mortgage && <MortgageContributionFields loan={form} onChange={updateField} />}
 
                         <div className="flex flex-col gap-1">
                             <span className="field-label">Payment Method</span>
@@ -221,10 +292,12 @@ function AddLoanModal({ isOpen, onClose, itemId, initialData, group, onSaved, on
                     </>
                 )}
 
-                <LoanDisbursementFields
-                    disbursements={form.disbursements}
-                    onChange={(disbursements) => updateField("disbursements", disbursements)}
-                />
+                {!mortgage && (
+                    <LoanDisbursementFields
+                        disbursements={form.disbursements}
+                        onChange={(disbursements) => updateField("disbursements", disbursements)}
+                    />
+                )}
 
                 <NotesField value={form.notes} onChange={(notes) => updateField("notes", notes)} />
 

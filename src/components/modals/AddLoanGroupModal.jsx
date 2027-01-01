@@ -11,7 +11,7 @@ import AffixInput from "@/components/ui/AffixInput";
 import Dropdown from "@/components/dropdowns/Dropdown";
 import { amountRemaining } from "@/components/info/LoanInfo";
 import { itemName } from "@/lib/itemNames";
-import { groupsByLoan } from "@/lib/loans";
+import { groupsByLoan, ownMonthlyPayment } from "@/lib/loans";
 
 const initialFormState = {
     name: "",
@@ -51,7 +51,7 @@ function AddLoanGroupModal({ isOpen, onClose, itemId, initialData, loans, groups
     const otherGroups = groupsByLoan(loans, groups.filter((group) => group.id !== itemId));
     const ownPayments = loans
         .filter((loan) => form.loans.includes(loan.id))
-        .reduce((sum, loan) => sum + (Number(loan.monthlyPayment) || 0), 0);
+        .reduce((sum, loan) => sum + (Number(ownMonthlyPayment(loan)) || 0), 0);
 
     return (
         <Modal title={itemId ? "Edit Loan Group" : "Add Loan Group"} onClose={requestClose}>

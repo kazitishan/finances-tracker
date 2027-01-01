@@ -3,6 +3,7 @@
 
 import { itemName } from "@/lib/itemNames";
 import { imageOf } from "@/lib/logos";
+import { parseDateString } from "@/lib/recurringInvestments";
 
 export const FEDERAL_STUDENT_AID = "Federal Student Aid";
 
@@ -14,6 +15,69 @@ export function isFederalStudentLoan(loan) {
 // On a subsidized federal loan the government pays the interest until repayment starts.
 export function isSubsidized(loan) {
     return isFederalStudentLoan(loan) && loan.subsidy === "subsidized";
+}
+
+export function isMortgage(loan) {
+    return loan.type === "Mortgage";
+}
+
+// What was borrowed, or null if it isn't known. For a mortgage that's the purchase price less the down payment.
+export function amountBorrowed(loan) {
+    if (!isMortgage(loan)) return loan.amountLoaned ? Number(loan.amountLoaned) : null;
+    if (!loan.purchasePrice) return null;
+    return Math.max(0, Number(loan.purchasePrice) - Number(loan.downPayment || 0));
+}
+
+const toCents = (amount) => Math.round(amount * 100) / 100;
+
+// How many monthly payments have come due since `start`, the first one, today's included. A payment due on a day the
+// month doesn't have is due on its last day.
+function paymentsDue(start) {
+    const today = new Date();
+    const monthsApart = (today.getFullYear() - start.getFullYear()) * 12 + today.getMonth() - start.getMonth();
+    const lastDay = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+    return Math.max(0, monthsApart + (today.getDate() >= Math.min(start.getDate(), lastDay) ? 1 : 0));
+}
+
+// A fixed-rate mortgage paid off on schedule with equal monthly payments: { payment, totalInterest }, and with a start
+// date { principalPaid, interestPaid } so far and the `payoff` month. Null unless the price, rate and length are known.
+// It knows nothing of extra or missed payments.
+export function mortgageSchedule(loan) {
+    const borrowed = isMortgage(loan) ? amountBorrowed(loan) : null;
+    const count = Math.round(Number(loan.termYears) * 12);
+    if (!borrowed || !loan.interestRate || !(count > 0)) return null;
+
+    const rate = Number(loan.interestRate) / 100 / 12;
+    const payment = rate ? (borrowed * rate) / (1 - (1 + rate) ** -count) : borrowed / count;
+    const schedule = { payment, totalInterest: payment * count - borrowed };
+
+    const start = parseDateString(loan.startDate);
+    if (!start) return schedule;
+    const made = Math.min(count, paymentsDue(start));
+    const growth = (1 + rate) ** made;
+    const principalPaid = rate ? (payment / rate - borrowed) * (growth - 1) : payment * made;
+    return {
+        ...schedule,
+        principalPaid: toCents(principalPaid),
+        interestPaid: toCents(payment * made - principalPaid),
+        payoff: new Date(start.getFullYear(), start.getMonth() + count - 1, 1),
+    };
+}
+
+// Who covers a mortgage's monthly payment: `own` is the user's part (what the other contributions leave, if they
+// didn't enter one; null if there's nothing to go on), and `gap` is what no one covers, negative if it's over-covered.
+export function mortgageCoverage(loan) {
+    const payment = Number(loan.monthlyPayment) || 0;
+    const others = (loan.contributions || []).reduce((sum, contribution) => sum + (Number(contribution.amount) || 0), 0);
+    let own = null;
+    if (loan.personalContribution) own = Number(loan.personalContribution) || 0;
+    else if (payment) own = toCents(Math.max(0, payment - others));
+    return { own, gap: payment ? toCents(payment - others - own) : 0 };
+}
+
+// What the user pays toward a loan each month: all of it, or just their part of a mortgage.
+export function ownMonthlyPayment(loan) {
+    return isMortgage(loan) ? mortgageCoverage(loan).own : loan.monthlyPayment;
 }
 
 // A loan group is several loans paid off with one monthly payment, e.g. federal student loans billed together:
@@ -47,7 +111,7 @@ export function loanEntries(loans, groups) {
 
 // What gets paid each month: one payment per group and one per loan in no group, in loanEntries() order, as
 // { id, name, img, monthlyPayment, paymentDay }. A grouped loan's own monthly payment and payment day are
-// ignored, since the group's payment covers it. A group with no loans left has nothing to pay.
+// ignored, since the group's payment covers it, and a mortgage counts only the user's part. A group with no loans left has nothing to pay.
 export function loanPayments(loans, groups) {
     return loanEntries(loans, groups)
         .filter((entry) => entry.loan || entry.loans.length > 0)
@@ -57,7 +121,7 @@ export function loanPayments(loans, groups) {
                 id: payer.id,
                 name: itemName(group ? "loan-groups" : "loans", payer),
                 img: group ? imageOf(groupedLoans) : loan.img,
-                monthlyPayment: payer.monthlyPayment,
+                monthlyPayment: group ? group.monthlyPayment : ownMonthlyPayment(loan),
                 paymentDay: payer.paymentDay,
             };
         });
