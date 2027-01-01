@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import Dropdown, { allInsuranceProviders, insuranceProvidersFor } from "@/components/dropdowns/Dropdown";
-import { months, dueDates, inputClasses, onlyDecimal, onlyDigits } from "@/lib/formUtils";
+import { months, dueDates, inputClasses, onlyDecimal } from "@/lib/formUtils";
 import LoginFields from "@/components/LoginFields";
+import { TypeFieldInputs } from "@/components/TypeFields";
 import Modal from "@/components/ui/Modal";
 import { useSaveItem } from "@/components/useSaveItem";
 import FormActions from "@/components/ui/FormActions";
@@ -13,8 +14,7 @@ import AffixInput from "@/components/ui/AffixInput";
 const policyNumber = { key: "policyNumber", label: "Policy Number", copyable: true };
 const deductible = { key: "deductible", label: "Deductible", money: true };
 
-// The detail fields each insurance type asks for, in form order. `money` fields hold a dollar
-// amount, `options` fields are picked from a list, and `copyable` fields copy on click.
+// The detail fields each insurance type asks for, in form order (see TypeFields.jsx).
 export const insuranceTypeFields = {
     Health: [
         { key: "planName", label: "Plan Name" },
@@ -73,42 +73,6 @@ const initialFormState = {
     billingDay: "",
     notes: "",
 };
-
-function TypeField({ field, value, onChange }) {
-    if (field.money) {
-        return (
-            <AffixInput
-                prefix="$"
-                value={value}
-                onChange={(e) => onChange(onlyDecimal(e.target.value))}
-            />
-        );
-    }
-    if (field.options) {
-        return (
-            <select className={inputClasses} value={value} onChange={(e) => onChange(e.target.value)}>
-                <option value="">--</option>
-                {field.options.map((option) => (
-                    <option key={option} value={option}>
-                        {option}
-                    </option>
-                ))}
-            </select>
-        );
-    }
-    if (field.digits) {
-        return (
-            <input
-                type="text"
-                maxLength={4}
-                className={inputClasses}
-                value={value}
-                onChange={(e) => onChange(onlyDigits(e.target.value))}
-            />
-        );
-    }
-    return <input type="text" className={inputClasses} value={value} onChange={(e) => onChange(e.target.value)} />;
-}
 
 function AddInsuranceModal({ isOpen, onClose, itemId, initialData, onSaved, onDelete }) {
     const [initialForm] = useState(() => (initialData ? { ...initialFormState, ...initialData } : initialFormState));
@@ -188,12 +152,7 @@ function AddInsuranceModal({ isOpen, onClose, itemId, initialData, onSaved, onDe
                     onPasswordChange={(value) => updateField("loginPassword", value)}
                 />
 
-                {typeFields.map((field) => (
-                    <label key={field.key} className="flex flex-col gap-1">
-                        <span className="field-label">{field.label}</span>
-                        <TypeField field={field} value={form[field.key]} onChange={(value) => updateField(field.key, value)} />
-                    </label>
-                ))}
+                <TypeFieldInputs fields={typeFields} values={form} onChange={updateField} />
 
                 <div className="flex flex-col gap-1">
                     <span className="field-label">Payment Method</span>

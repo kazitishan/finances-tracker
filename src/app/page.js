@@ -9,6 +9,7 @@ import EmptyState from "@/components/ui/EmptyState";
 import { NoMatches } from "@/components/ui/SearchInput";
 import { daysUntil, formatCurrency, formatDaysUntil, matchesSearch, nextBusinessDaysAfter, nextInterestDate, nextOccurrence } from "@/lib/formUtils";
 import { isEstimated, nextPayday, split401k } from "@/lib/incomeStreams";
+import { investmentTypeInfo } from "@/lib/investmentTypes";
 import { allRecurringInvestments, investmentName, nextInvestmentDate } from "@/lib/recurringInvestments";
 import { getUserInfo } from "@/util/getUserInfo";
 import { itemName } from "@/lib/itemNames";
@@ -137,13 +138,13 @@ function buildPayments(cards, subscriptions, bankAccounts, loans, loanGroups, po
 
   const investmentPayments = allRecurringInvestments(investmentAccounts).map(({ investment, account }) => ({
     id: `investment-${investment.id}`,
-    kind: "Recurring investment",
+    kind: investmentTypeInfo(account.type).recurring === "Contribution" ? "Recurring contribution" : "Recurring investment",
     type: "Investments",
     href: "/accounts/investing",
     name: investmentName(investment, account),
     image: account.img,
     amount: investment.amount ? formatCurrency(investment.amount) : null,
-    date: nextInvestmentDate(investment),
+    date: nextInvestmentDate(investment, account.type),
   }));
 
   // At most one: the next first or last of a month whose FICO score hasn't been entered yet.

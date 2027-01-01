@@ -1,5 +1,6 @@
 "use client";
 
+import { TypeFieldRows } from "@/components/TypeFields";
 import { typeLabel } from "@/components/dropdowns/TypeDropdown";
 import { insuranceTypeFields } from "@/components/modals/AddInsuranceModal";
 import { findPaymentAccount } from "@/util/findPaymentAccount";
@@ -40,16 +41,7 @@ function InsuranceInfo({ insurance, creditCards = [], bankAccounts = [], onEdit 
             onEdit={onEdit}
         >
             <LoginDetailRow username={insurance.loginUsername} password={insurance.loginPassword} />
-            {typeFields.map((field) => (
-                <DetailRow
-                    key={field.key}
-                    label={field.label}
-                    value={field.money && insurance[field.key]
-                        ? formatCurrency(insurance[field.key], { cents: false })
-                        : insurance[field.key]}
-                    copyable={field.copyable}
-                />
-            ))}
+            <TypeFieldRows fields={typeFields} values={insurance} />
             <DetailRow label="Payments Due" value={paymentsDueLabel} />
 
             {paymentAccount && (

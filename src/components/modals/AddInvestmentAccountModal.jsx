@@ -3,10 +3,13 @@
 import { useState } from "react";
 import LoginFields from "@/components/LoginFields";
 import RecurringInvestmentFields from "@/components/RecurringInvestmentFields";
+import { TypeFieldInputs } from "@/components/TypeFields";
 import Modal from "@/components/ui/Modal";
 import { useSaveItem } from "@/components/useSaveItem";
 import { inputClasses } from "@/lib/formUtils";
-import Dropdown from "@/components/dropdowns/Dropdown";
+import { allInvestmentFieldKeys, investmentTypeInfo } from "@/lib/investmentTypes";
+import { withAllowedWeekday } from "@/lib/recurringInvestments";
+import Dropdown, { brokers, cdProviders, investmentProviderType } from "@/components/dropdowns/Dropdown";
 import FormActions from "@/components/ui/FormActions";
 import NotesField from "@/components/ui/NotesField";
 
@@ -18,6 +21,7 @@ const initialFormState = {
     link: "",
     loginUsername: "",
     loginPassword: "",
+    ...Object.fromEntries(allInvestmentFieldKeys.map((key) => [key, ""])),
     recurringInvestments: [],
     notes: "",
 };
@@ -35,6 +39,24 @@ function AddInvestmentAccountModal({ isOpen, onClose, itemId, initialData, onSav
         setForm((prev) => ({ ...prev, [field]: value }));
     }
 
+    // Only a CD can be at one of the listed banks, so switching to another type clears it. One entered through "Other"
+    // isn't on either list and is kept.
+    function updateType(type) {
+        setForm((prev) => {
+            const isListed = cdProviders.some((provider) => provider.name === prev.broker);
+            const fitsType = (type === "CD" ? cdProviders : brokers).some((provider) => provider.name === prev.broker);
+            return {
+                ...prev,
+                type,
+                broker: !isListed || fitsType ? prev.broker : "",
+                recurringInvestments: prev.recurringInvestments.map((investment) => withAllowedWeekday(investment, type)),
+            };
+        });
+    }
+
+    const { providerLabel, fields, recurring } = investmentTypeInfo(form.type);
+    const providerType = investmentProviderType(form.type);
+
     return (
         <Modal title={itemId ? "Edit Investment Account" : "Add Investment Account"} onClose={requestClose}>
             <div className="flex flex-col gap-4">
@@ -50,13 +72,15 @@ function AddInvestmentAccountModal({ isOpen, onClose, itemId, initialData, onSav
 
                 <div className="flex flex-col gap-1">
                     <span className="field-label">Type</span>
-                    <Dropdown type="investment-type" value={form.type} onChange={(type) => updateField("type", type)} />
+                    <Dropdown type="investment-type" value={form.type} onChange={updateType} />
                 </div>
 
                 <div className="flex flex-col gap-1">
-                    <span className="field-label">Broker</span>
+                    <span className="field-label">{providerLabel}</span>
                     <Dropdown
-                        type="broker"
+                        key={providerType}
+                        type={providerType}
+                        label={providerLabel.toLowerCase()}
                         value={form.broker}
                         onChange={(broker) => updateField("broker", broker)}
                         customLogo={form.img}
@@ -82,10 +106,16 @@ function AddInvestmentAccountModal({ isOpen, onClose, itemId, initialData, onSav
                     onPasswordChange={(value) => updateField("loginPassword", value)}
                 />
 
-                <RecurringInvestmentFields
-                    investments={form.recurringInvestments}
-                    onChange={(investments) => updateField("recurringInvestments", investments)}
-                />
+                <TypeFieldInputs fields={fields} values={form} onChange={updateField} />
+
+                {/* Ones added before switching to a type that doesn't take them still show, so they can be removed. */}
+                {(recurring || form.recurringInvestments.length > 0) && (
+                    <RecurringInvestmentFields
+                        accountType={form.type}
+                        investments={form.recurringInvestments}
+                        onChange={(investments) => updateField("recurringInvestments", investments)}
+                    />
+                )}
 
                 <NotesField value={form.notes} onChange={(notes) => updateField("notes", notes)} />
 

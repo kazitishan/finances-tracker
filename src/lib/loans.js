@@ -30,19 +30,18 @@ export function amountBorrowed(loan) {
 
 const toCents = (amount) => Math.round(amount * 100) / 100;
 
-// How many monthly payments have come due since `start`, the first one, today's included. A payment due on a day the
+// How many monthly payments have come due from `start`, the first one, through `asOf`. A payment due on a day the
 // month doesn't have is due on its last day.
-function paymentsDue(start) {
-    const today = new Date();
-    const monthsApart = (today.getFullYear() - start.getFullYear()) * 12 + today.getMonth() - start.getMonth();
-    const lastDay = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
-    return Math.max(0, monthsApart + (today.getDate() >= Math.min(start.getDate(), lastDay) ? 1 : 0));
+function paymentsDue(start, asOf) {
+    const monthsApart = (asOf.getFullYear() - start.getFullYear()) * 12 + asOf.getMonth() - start.getMonth();
+    const lastDay = new Date(asOf.getFullYear(), asOf.getMonth() + 1, 0).getDate();
+    return Math.max(0, monthsApart + (asOf.getDate() >= Math.min(start.getDate(), lastDay) ? 1 : 0));
 }
 
 // A fixed-rate mortgage paid off on schedule with equal monthly payments: { payment, totalInterest }, and with a start
-// date { principalPaid, interestPaid } so far and the `payoff` month. Null unless the price, rate and length are known.
+// date { principalPaid, interestPaid } through `asOf` (today by default) and the `payoff` month. Null unless the price, rate and length are known.
 // It knows nothing of extra or missed payments.
-export function mortgageSchedule(loan) {
+export function mortgageSchedule(loan, asOf = new Date()) {
     const borrowed = isMortgage(loan) ? amountBorrowed(loan) : null;
     const count = Math.round(Number(loan.termYears) * 12);
     if (!borrowed || !loan.interestRate || !(count > 0)) return null;
@@ -53,7 +52,7 @@ export function mortgageSchedule(loan) {
 
     const start = parseDateString(loan.startDate);
     if (!start) return schedule;
-    const made = Math.min(count, paymentsDue(start));
+    const made = Math.min(count, paymentsDue(start, asOf));
     const growth = (1 + rate) ** made;
     const principalPaid = rate ? (payment / rate - borrowed) * (growth - 1) : payment * made;
     return {
@@ -62,6 +61,20 @@ export function mortgageSchedule(loan) {
         interestPaid: toCents(payment * made - principalPaid),
         payoff: new Date(start.getFullYear(), start.getMonth() + count - 1, 1),
     };
+}
+
+// The interest in the payments due during `year`, all of it even if the year isn't over. Null if the schedule or its
+// start date isn't known.
+export function mortgageInterestInYear(loan, year) {
+    const byYearEnd = mortgageSchedule(loan, new Date(year, 11, 31))?.interestPaid;
+    if (byYearEnd === undefined) return null;
+    return toCents(byYearEnd - mortgageSchedule(loan, new Date(year - 1, 11, 31)).interestPaid);
+}
+
+// Whether the principal paid that was entered covers everything borrowed.
+export function isMortgagePaidOff(loan) {
+    const borrowed = amountBorrowed(loan);
+    return Boolean(borrowed) && Number(loan.amountPaid) >= borrowed;
 }
 
 // Who covers a mortgage's monthly payment: `own` is the user's part (what the other contributions leave, if they

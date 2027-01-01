@@ -50,7 +50,7 @@ export async function getMonthlyExpenses(date = new Date()) {
         investments: withCost(allRecurringInvestments(investmentAccounts).map(({ investment, account }) => ({
             id: investment.id,
             name: investmentName(investment, account),
-            amount: investedInMonth(investment, date),
+            amount: investedInMonth(investment, account.type, date),
         }))),
         annualFees: withCost(creditCards.map((card) => ({
             id: card.id,

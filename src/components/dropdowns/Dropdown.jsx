@@ -7,12 +7,14 @@ import platforms from "@/data/platforms.json";
 import { maskLast4 } from "@/lib/formUtils";
 import { getBankAccounts } from "@/util/getBankAccounts";
 import { getPaymentMethods } from "@/util/getPaymentMethods";
+import { investmentTypeNames } from "@/lib/investmentTypes";
 import { itemName } from "@/lib/itemNames";
 
 export const banks = platforms.bank;
 export const brokers = platforms.broker;
 export const subscriptions = platforms.subscription;
 export const loanProviders = [...banks, ...platforms["loan-provider"]].sort((a, b) => a.name.localeCompare(b.name));
+export const cdProviders = [...banks, ...brokers].sort((a, b) => a.name.localeCompare(b.name));
 export const healthInsuranceProviders = platforms.healthInsurance;
 export const insuranceProviders = platforms.insurance;
 export const allInsuranceProviders = [...healthInsuranceProviders, ...insuranceProviders];
@@ -22,9 +24,14 @@ export function insuranceProvidersFor(insuranceType) {
     return insuranceType === "Health" ? healthInsuranceProviders : insuranceProviders;
 }
 
+// CDs come from banks as well as brokers; every other investment account from a broker.
+export function investmentProviderType(investmentType) {
+    return investmentType === "CD" ? "cd-provider" : "broker";
+}
+
 const typesByType = {
     "insurance-type": ["Health", "Auto", "Life", "Home", "Other"],
-    "investment-type": ["Brokerage", "Roth IRA", "401K"],
+    "investment-type": investmentTypeNames,
     "loan-type": ["Mortgage", "Student Loans", "Personal Loans", "Business Loans", "Auto Loan", "Other"],
     "utility-type": ["Water", "Energy", "Gas", "Internet", "Phone", "Cable TV", "Trash", "Other"],
     "subscription-type": [
@@ -45,14 +52,14 @@ const searchableTypes = ["subscription-type", "loan-type", "insurance-type", "ut
 const optionsByType = {
     bank: banks,
     broker: brokers,
+    "cd-provider": cdProviders,
     "loan-provider": loanProviders,
     subscription: subscriptions,
     "health-insurance-provider": healthInsuranceProviders,
     "insurance-provider": insuranceProviders,
 };
 
-function placeholders(type) {
-    const label = type.replaceAll("-", " ");
+function placeholders(type, label = type.replaceAll("-", " ")) {
     // "u" is left out for "a utility type".
     const article = /^[aeio]/.test(label) ? "an" : "a";
     const plural = label.endsWith("y") ? `${label.slice(0, -1)}ies` : `${label}s`;
@@ -68,6 +75,7 @@ function placeholders(type) {
 // Dropdown of all of the default platforms + "Other":
 // "bank"
 // "broker"
+// "cd-provider": the banks and brokers.
 // "subscription"
 // "loan-provider"
 // "health-insurance-provider"
@@ -75,7 +83,7 @@ function placeholders(type) {
 // "bank-account": Dropdown of the user's bank accounts.
 // "payment-method": Dropdown of the user's credit and debit cards.
 // "insurance-type": Dropdown of the insurance types (Health, Auto, Life, Home, Other).
-// "investment-type": Dropdown of the investment account types (Brokerage, Roth IRA, 401K).
+// "investment-type": Dropdown of the investment account types (Brokerage, Roth IRA, Traditional IRA, 401K, HSA, 529 Plan, Pension, CD, Crypto).
 // "loan-type": Dropdown of the loan types (Mortgage, Student Loans, Personal Loans, Business Loans, Auto Loan, Other).
 // "utility-type": Dropdown of the utility types (Water, Energy, Gas, Internet, Phone, Cable TV, Trash, Other).
 // "subscription-type": Dropdown of what a subscription is for (AI, Cloud Storage, Music, ..., Other).
@@ -83,7 +91,8 @@ function placeholders(type) {
 // "payment-type": Dropdown of how income is paid (Direct Deposit, Check, Cash, Other).
 // "expense-category": Dropdown of what an other expense is for (Self-care, Health, Food, ..., Other).
 //     Picking "Other" on any of these asks for the type; that's `otherValue`.
-function Dropdown({ type, value, onChange, customLogo, onCustomLogoChange, otherValue, onOtherChange }) {
+// `label` replaces the type in the placeholders of a platform dropdown, e.g. "exchange" for "Select an exchange".
+function Dropdown({ type, value, onChange, customLogo, onCustomLogoChange, otherValue, onOtherChange, label }) {
     const [bankAccounts, setBankAccounts] = useState([]);
     const [paymentMethods, setPaymentMethods] = useState([]);
 
@@ -160,7 +169,7 @@ function Dropdown({ type, value, onChange, customLogo, onCustomLogoChange, other
             onChange={onChange}
             customLogo={customLogo}
             onCustomLogoChange={onCustomLogoChange}
-            {...placeholders(type)}
+            {...placeholders(type, label)}
         />
     );
 }

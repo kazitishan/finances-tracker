@@ -1,13 +1,13 @@
 import platforms from "@/data/platforms.json";
 
 // The built-in platforms each category picks from, by storage key. Insurance checks both lists so a policy keeps
-// its logo if its type changes after the provider was picked.
+// its logo if its type changes after the provider was picked. Investment accounts include banks for CDs.
 const PLATFORM_OPTIONS = {
     "bank accounts": platforms.bank,
     "credit cards": platforms.bank,
     subscriptions: platforms.subscription,
     loans: [...platforms.bank, ...platforms["loan-provider"]],
-    "investment accounts": platforms.broker,
+    "investment accounts": [...platforms.broker, ...platforms.bank],
     insurance: [...platforms.healthInsurance, ...platforms.insurance],
 };
 

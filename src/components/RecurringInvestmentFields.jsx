@@ -4,10 +4,11 @@ import Dropdown from "@/components/dropdowns/Dropdown";
 import AffixInput from "@/components/ui/AffixInput";
 import { PlusIcon } from "@/components/ui/icons";
 import { dueDates, inputClasses, onlyDecimal } from "@/lib/formUtils";
+import { investmentTypeInfo } from "@/lib/investmentTypes";
 import {
     investmentFrequencies,
+    investmentWeekdays,
     isInvestmentDay,
-    marketWeekdays,
     nextWeekdays,
     toDateString,
     withStartDate,
@@ -23,29 +24,33 @@ const emptyInvestment = {
     bankAccount: "",
 };
 
-function RecurringInvestment({ investment, onChange, onRemove }) {
+function RecurringInvestment({ accountType, investment, onChange, onRemove }) {
+    const { holding, recurring } = investmentTypeInfo(accountType);
+
     function updateField(field, value) {
         onChange(withStartDate({ ...investment, [field]: value }));
     }
 
     // The next two dates on the chosen weekday; the one in step with `startDate` is selected.
     const nextDates = investment.frequency === "biweekly" && investment.dayOfWeek ? nextWeekdays(investment.dayOfWeek) : [];
-    const selectedNext = nextDates.find((date) => isInvestmentDay(investment, date));
+    const selectedNext = nextDates.find((date) => isInvestmentDay(investment, date, accountType));
 
     return (
         <div className="flex flex-col gap-3 rounded-xl border border-[var(--border)] p-3">
             <div className="flex items-end gap-2">
-                <label className="flex min-w-0 flex-1 flex-col gap-1">
-                    <span className="field-label">Stock</span>
-                    <input
-                        type="text"
-                        className={inputClasses}
-                        placeholder="e.g. VOO"
-                        value={investment.stock}
-                        onChange={(e) => updateField("stock", e.target.value)}
-                    />
-                </label>
-                <label className="flex w-32 shrink-0 flex-col gap-1">
+                {holding && (
+                    <label className="flex min-w-0 flex-1 flex-col gap-1">
+                        <span className="field-label">{holding.label}</span>
+                        <input
+                            type="text"
+                            className={inputClasses}
+                            placeholder={holding.placeholder}
+                            value={investment.stock}
+                            onChange={(e) => updateField("stock", e.target.value)}
+                        />
+                    </label>
+                )}
+                <label className={`flex flex-col gap-1 ${holding ? "w-32 shrink-0" : "flex-1"}`}>
                     <span className="field-label">Amount</span>
                     <AffixInput
                         prefix="$"
@@ -79,7 +84,7 @@ function RecurringInvestment({ investment, onChange, onRemove }) {
                         onChange={(e) => updateField("dayOfWeek", e.target.value)}
                     >
                         <option value="">--</option>
-                        {marketWeekdays.map((day) => (
+                        {investmentWeekdays(accountType).map((day) => (
                             <option key={day.value} value={day.value}>
                                 {day.label}
                             </option>
@@ -90,7 +95,7 @@ function RecurringInvestment({ investment, onChange, onRemove }) {
 
             {nextDates.length > 0 && (
                 <label className="flex flex-col gap-1">
-                    <span className="field-label">Next Investment</span>
+                    <span className="field-label">Next {recurring ?? "Investment"}</span>
                     <select
                         className={inputClasses}
                         value={selectedNext ? toDateString(selectedNext) : ""}
@@ -139,33 +144,39 @@ function RecurringInvestment({ investment, onChange, onRemove }) {
     );
 }
 
-// Edits an investment account's list of recurring investments.
-function RecurringInvestmentFields({ investments, onChange }) {
+// Edits an investment account's list of recurring investments, worded for the account's type. A type that doesn't take
+// them can only remove the ones it has.
+function RecurringInvestmentFields({ accountType, investments, onChange }) {
+    const { recurring } = investmentTypeInfo(accountType);
+
     function update(index, investment) {
         onChange(investments.map((existing, i) => (i === index ? investment : existing)));
     }
 
     return (
         <div className="form-section">
-            <span className="field-label">Recurring Investments</span>
+            <span className="field-label">Recurring {recurring ?? "Investment"}s</span>
 
             {investments.map((investment, index) => (
                 <RecurringInvestment
                     key={investment.id}
+                    accountType={accountType}
                     investment={investment}
                     onChange={(updated) => update(index, updated)}
                     onRemove={() => onChange(investments.filter((_, i) => i !== index))}
                 />
             ))}
 
-            <button
-                type="button"
-                onClick={() => onChange([...investments, { ...emptyInvestment, id: crypto.randomUUID() }])}
-                className="btn btn-secondary self-start"
-            >
-                <PlusIcon size={14} />
-                Add Recurring Investment
-            </button>
+            {recurring && (
+                <button
+                    type="button"
+                    onClick={() => onChange([...investments, { ...emptyInvestment, id: crypto.randomUUID() }])}
+                    className="btn btn-secondary self-start"
+                >
+                    <PlusIcon size={14} />
+                    Add Recurring {recurring}
+                </button>
+            )}
         </div>
     );
 }

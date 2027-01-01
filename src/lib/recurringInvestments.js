@@ -1,13 +1,16 @@
 import { ordinal } from "@/lib/formUtils";
+import { investmentTypeInfo } from "@/lib/investmentTypes";
 import { itemName } from "@/lib/itemNames";
 
 // A recurring investment is saved on its investment account as
 // { id, stock, amount, frequency, dayOfWeek, dayOfMonth, startDate, bankAccount }:
-// - `dayOfWeek` ("1"-"5", Monday-Friday) is used by "weekly" and "biweekly",
+// - `stock` is whatever it buys: a stock, fund or coin, depending on the account's type (investmentTypes.js),
+// - `dayOfWeek` ("1"-"5", Monday-Friday, and for crypto also "0" Sunday and "6" Saturday) is used by "weekly" and "biweekly",
 // - `dayOfMonth` ("1"-"28") by "monthly",
 // - `startDate` ("YYYY-MM-DD") by "biweekly", to know which weeks it falls on,
 // - `bankAccount` is the id of the bank account it's paid from.
-// Market holidays aren't accounted for; only weekends are skipped.
+// Weekends are skipped, except on the account types that trade through them (crypto), which is why the functions below
+// take the account's type. Market holidays aren't accounted for.
 
 export const investmentFrequencies = [
     { value: "daily", label: "Daily" },
@@ -23,6 +26,18 @@ export const marketWeekdays = [
     { value: "4", label: "Thursday" },
     { value: "5", label: "Friday" },
 ];
+
+// The weekdays an investment in this type of account can go through on.
+export function investmentWeekdays(accountType) {
+    if (!investmentTypeInfo(accountType).weekends) return marketWeekdays;
+    return [...marketWeekdays, { value: "6", label: "Saturday" }, { value: "0", label: "Sunday" }];
+}
+
+// Clears a weekend day the account's type doesn't allow, for when the type changes.
+export function withAllowedWeekday(investment, accountType) {
+    const allowed = !investment.dayOfWeek || investmentWeekdays(accountType).some((day) => day.value === investment.dayOfWeek);
+    return allowed ? investment : { ...investment, dayOfWeek: "", startDate: "" };
+}
 
 const DAY_MS = 86400000;
 
@@ -48,7 +63,7 @@ export function parseDateString(value) {
     return year && month && day ? new Date(year, month - 1, day) : null;
 }
 
-// The next `count` dates (today included) that fall on `weekday` ("1"-"5").
+// The next `count` dates (today included) that fall on `weekday` ("0"-"6", Sunday-Saturday).
 export function nextWeekdays(weekday, count = 2) {
     const today = startOfToday();
     const first = addDays(today, (Number(weekday) - today.getDay() + 7) % 7);
@@ -83,51 +98,55 @@ export function countInMonth(matches, date) {
     return times;
 }
 
-// A monthly investment set for a weekend goes through the Monday after.
-function monthlyDateIn(dayOfMonth, year, month) {
+// A monthly investment set for a weekend goes through the Monday after, unless it can go through on weekends.
+function monthlyDateIn(dayOfMonth, year, month, weekends) {
     const date = new Date(year, month, Number(dayOfMonth));
+    if (weekends) return date;
     if (date.getDay() === 6) return addDays(date, 2);
     if (date.getDay() === 0) return addDays(date, 1);
     return date;
 }
 
 // Whether the investment goes through on `date`.
-export function isInvestmentDay(investment, date) {
+export function isInvestmentDay(investment, date, accountType) {
     const weekday = date.getDay();
+    const { weekends } = investmentTypeInfo(accountType);
+    // Not picked yet is no day at all, not Sunday (0).
+    const isChosenWeekday = Boolean(investment.dayOfWeek) && weekday === Number(investment.dayOfWeek);
     switch (investment.frequency) {
         case "daily":
-            return weekday >= 1 && weekday <= 5;
+            return weekends || (weekday >= 1 && weekday <= 5);
         case "weekly":
-            return weekday === Number(investment.dayOfWeek);
+            return isChosenWeekday;
         case "biweekly": {
             const start = parseDateString(investment.startDate);
-            return Boolean(start) && weekday === Number(investment.dayOfWeek) && daysBetween(start, date) % 14 === 0;
+            return Boolean(start) && isChosenWeekday && daysBetween(start, date) % 14 === 0;
         }
         case "monthly":
             return Boolean(Number(investment.dayOfMonth))
-                && daysBetween(monthlyDateIn(investment.dayOfMonth, date.getFullYear(), date.getMonth()), date) === 0;
+                && daysBetween(monthlyDateIn(investment.dayOfMonth, date.getFullYear(), date.getMonth(), weekends), date) === 0;
         default:
             return false;
     }
 }
 
 // The next date (today included) the investment goes through, or null if its schedule isn't filled in.
-export function nextInvestmentDate(investment) {
-    return nextMatchingDate((date) => isInvestmentDay(investment, date));
+export function nextInvestmentDate(investment, accountType) {
+    return nextMatchingDate((date) => isInvestmentDay(investment, date, accountType));
 }
 
 // What the investment puts in during the month of `date`: its amount times how many times it goes through that month.
-export function investedInMonth(investment, date = new Date()) {
+export function investedInMonth(investment, accountType, date = new Date()) {
     const amount = Number(investment.amount) || 0;
-    return amount * countInMonth((day) => isInvestmentDay(investment, day), date);
+    return amount * countInMonth((day) => isInvestmentDay(investment, day, accountType), date);
 }
 
-// "Every market day", "Every Monday", "Every other Friday", "15th of every month", or "" if incomplete.
-export function describeSchedule(investment) {
-    const weekday = marketWeekdays.find((day) => day.value === String(investment.dayOfWeek))?.label;
+// "Every market day" ("Every day" for crypto), "Every Monday", "Every other Friday", "15th of every month", or "" if incomplete.
+export function describeSchedule(investment, accountType) {
+    const weekday = investmentWeekdays(accountType).find((day) => day.value === String(investment.dayOfWeek))?.label;
     switch (investment.frequency) {
         case "daily":
-            return "Every market day";
+            return investmentTypeInfo(accountType).weekends ? "Every day" : "Every market day";
         case "weekly":
             return weekday ? `Every ${weekday}` : "";
         case "biweekly":
@@ -146,6 +165,13 @@ export function allRecurringInvestments(accounts) {
     );
 }
 
+// What the investment buys, or just "Contribution" when the account's type has nothing to name or it's left blank.
+export function holdingName(investment, accountType) {
+    const { holding, recurring } = investmentTypeInfo(accountType);
+    if (holding && investment.stock) return investment.stock;
+    return holding && recurring === "Investment" ? `Unnamed ${holding.label}` : "Contribution";
+}
+
 export function investmentName(investment, account) {
-    return `${investment.stock || "Unnamed Stock"} · ${itemName("investment-accounts", account)}`;
+    return `${holdingName(investment, account.type)} · ${itemName("investment-accounts", account)}`;
 }

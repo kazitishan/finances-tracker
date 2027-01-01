@@ -2,7 +2,7 @@ import taxes from "@/data/taxes.json";
 import { formatCurrency } from "@/lib/formUtils";
 import { paidInMonth } from "@/lib/incomeStreams";
 import { itemName } from "@/lib/itemNames";
-import { isFederalStudentLoan } from "@/lib/loans";
+import { isFederalStudentLoan, isMortgage, isMortgagePaidOff, mortgageInterestInYear } from "@/lib/loans";
 
 // Predicts which tax forms the user will get or have to file for `taxYear`, from what the app knows. Everything
 // about the forms themselves (names, who sends them, thresholds, conditions, the reasons shown) is in
@@ -216,30 +216,70 @@ function studentLoanForms(loans, taxInfo, taxYear) {
     return forms;
 }
 
-function bankInterestForms(bankAccounts, taxYear) {
-    // Accounts with no APY earn nothing to report, so they're left out entirely. One 1099-INT per bank, covering
-    // all of its accounts that earn interest.
-    const earning = bankAccounts.filter((account) => Number(account.apy) > 0);
-    return groupBy(earning, (account) => account.bank || itemName("bank-accounts", account)).map(([bank, accounts]) =>
+// One 1098 per mortgage, since the threshold applies to each on its own. Its interest for the year is estimated from
+// its payment schedule, which knows nothing of extra or missed payments.
+function mortgageForms(loans, taxYear) {
+    return loans.filter(isMortgage).map((loan) => {
+        const interest = mortgageInterestInYear(loan, taxYear);
+        const notStarted = Boolean(loan.startDate) && loan.startDate > `${taxYear}-12-31`;
+        // Paid off ahead of schedule, at a time the app doesn't know, so the schedule says nothing about this year.
+        const paidOff = isMortgagePaidOff(loan);
+        const known = interest !== null && !paidOff;
+        return predicted("1098", taxYear, {
+            id: `1098-${loan.id}`,
+            from: loan.provider || itemName("loans", loan),
+            reason: notStarted ? "notStarted" : paidOff ? "paidOff" : undefined,
+            checks: {
+                hasMortgage: MET,
+                started: notStarted ? UNMET : loan.startDate || Number(loan.amountPaid) > 0 ? MET : UNKNOWN,
+                overThreshold: known ? metIf(interest >= thresholdFor("1098", taxYear)) : UNKNOWN,
+            },
+            values: { name: itemName("loans", loan), interest: known ? formatCurrency(interest) : "" },
+        });
+    });
+}
+
+function interestForms(bankAccounts, investmentAccounts, taxYear) {
+    // Bank accounts with no APY earn nothing to report, so they're left out entirely, while a CD always earns
+    // interest. One 1099-INT per bank, covering all of its accounts that earn interest.
+    const earning = [
+        ...bankAccounts.filter((account) => Number(account.apy) > 0).map((account) => {
+            const name = itemName("bank-accounts", account);
+            return { bank: account.bank || name, label: `${name} (${account.apy}% APY)`, isBankAccount: true };
+        }),
+        ...investmentAccounts.filter((account) => investmentTypes.interest.includes(account.type)).map((account) => {
+            const name = itemName("investment-accounts", account);
+            return { bank: account.broker || name, label: `${name} (${account.type}${Number(account.apy) > 0 ? `, ${account.apy}% APY` : ""})`, isBankAccount: false };
+        }),
+    ];
+    return groupBy(earning, (account) => account.bank).map(([bank, accounts]) =>
         predicted("1099-int", taxYear, {
             id: `1099int-${bank}`, from: bank,
+            href: accounts.some((account) => account.isBankAccount) ? undefined : FORMS["1099-int"].investingHref,
             checks: { earnsInterest: MET, overThreshold: UNKNOWN },
             values: {
-                accounts: accounts.map((account) => `${itemName("bank-accounts", account)} (${account.apy}% APY)`).join(", "),
+                accounts: accounts.map((account) => account.label).join(", "),
                 verb: accounts.length === 1 ? "earns" : "earn",
             },
         }));
 }
 
 function investmentForms(investmentAccounts, taxYear) {
-    // Only taxable accounts. Sales and dividends inside a Roth IRA or 401K aren't reported until money comes out.
-    const taxable = investmentAccounts.filter((account) => investmentTypes.taxable.includes(account.type));
-    if (taxable.length === 0) return [];
+    // Only taxable accounts. Sales and dividends inside a retirement account, HSA or 529 aren't reported until money
+    // comes out.
+    const ofType = (types) => groupBy(
+        investmentAccounts.filter((account) => types.includes(account.type)),
+        (account) => account.broker || itemName("investment-accounts", account),
+    );
+    const brokerage = ofType(investmentTypes.brokerage);
+    const crypto = ofType(investmentTypes.crypto);
+    if (brokerage.length === 0 && crypto.length === 0) return [];
+    const namesOf = (accounts) => accounts.map((account) => itemName("investment-accounts", account)).join(", ");
 
     // Selling and dividends can't be known from the app, so every one of these is a maybe.
     const forms = [];
-    for (const [broker, accounts] of groupBy(taxable, (account) => account.broker || itemName("investment-accounts", account))) {
-        const names = accounts.map((account) => itemName("investment-accounts", account)).join(", ");
+    for (const [broker, accounts] of brokerage) {
+        const names = namesOf(accounts);
         const stocks = [...new Set(accounts.flatMap((account) =>
             (account.recurringInvestments ?? []).map((investment) => investment.stock).filter(Boolean)))];
         forms.push(predicted("1099-b", taxYear, {
@@ -256,29 +296,37 @@ function investmentForms(investmentAccounts, taxYear) {
             },
         }));
     }
+    for (const [broker, accounts] of crypto) {
+        forms.push(predicted("1099-da", taxYear, {
+            id: `1099da-${broker}`, from: broker,
+            checks: { cryptoAccount: MET, sold: UNKNOWN },
+            values: { accounts: namesOf(accounts) },
+        }));
+    }
     forms.push(predicted("form-8949", taxYear, { checks: { taxableAccount: MET, sold: UNKNOWN } }));
     forms.push(predicted("schedule-d", taxYear, { checks: { taxableAccount: MET, soldOrDistributions: UNKNOWN } }));
     return forms;
 }
 
 // Schedule B covers interest and dividends alike. It sits with bank interest when there is some, and with
-// investments otherwise.
+// investments otherwise. Crypto alone pays neither.
 function scheduleB(interest, investments, taxYear) {
-    if (interest.length === 0 && investments.length === 0) return [];
+    if (interest.length === 0 && !investments.some((form) => form.key === "1099-div")) return [];
     const withInterest = interest.length > 0;
     return [predicted("schedule-b", taxYear, {
         checks: { hasIncome: MET, overThreshold: UNKNOWN },
         group: withInterest ? FORMS["schedule-b"].group : FORMS["schedule-b"].fallbackGroup,
-        href: withInterest ? FORMS["schedule-b"].href : FORMS["1099-div"].href,
+        href: withInterest ? interest[0].href : FORMS["1099-div"].href,
     })];
 }
 
 export function predictTaxForms({ taxYear, taxInfo, incomeStreams, bankAccounts, loans, investmentAccounts }) {
-    const interest = bankInterestForms(bankAccounts, taxYear);
+    const interest = interestForms(bankAccounts, investmentAccounts, taxYear);
     const investments = investmentForms(investmentAccounts, taxYear);
     return [
         ...employmentForms(incomeStreams, taxYear),
         ...studentLoanForms(loans, taxInfo, taxYear),
+        ...mortgageForms(loans, taxYear),
         ...interest,
         ...investments,
         ...scheduleB(interest, investments, taxYear),

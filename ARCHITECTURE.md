@@ -170,6 +170,7 @@ Consequences:
     │   ├── LoginFields.jsx               Username/password inputs + saved-login picker
     │   ├── MortgageContributionFields.jsx Editor for who covers a mortgage's monthly payment
     │   ├── LoanDisbursementFields.jsx    Editor for a loan's disbursements (loan groups: modals/AddLoanGroupModal, info/LoanGroupInfo)
+    │   ├── TypeFields.jsx      Inputs and card rows for type-specific fields (insurance, investment accounts)
     │   ├── RecurringInvestmentFields.jsx Editor for an account's recurring investments
     │   ├── CreditScoreCard.jsx           FICO score chart, add form and history (Credit Cards page)
     │   ├── TaxInfoCard.jsx               Tax info form (Taxes page)
@@ -187,6 +188,7 @@ Consequences:
     │   ├── infoStore.js        THE data layer for the signed-in profile (server-only, uses fs)
     │   ├── uploads.js          Uploaded image writes/reads/deletes in the profile's uploads/ (server-only, uses fs)
     │   ├── formUtils.js        Formatting, masking, input sanitizing, date helpers
+    │   ├── investmentTypes.js  Each investment account type's fields and wording
     │   ├── recurringInvestments.js  Investment schedule math
     │   ├── incomeStreams.js    Income stream shape and payday math
     │   ├── creditScores.js     Credit score shape, validation, FICO rating bands, month sorting
@@ -321,7 +323,7 @@ The **platform field** per category (`PLATFORM_FIELDS` in infoStore):
 | credit cards | `bank` | `platforms.bank` |
 | subscriptions | `subscription` | `platforms.subscription` |
 | loans | `provider` | banks + `platforms["loan-provider"]`, sorted |
-| investment accounts | `broker` | `platforms.broker` |
+| investment accounts | `broker` | `platforms.broker`, plus `platforms.bank` if type is CD |
 | insurance | `provider` | `platforms.healthInsurance` if type is Health, else `platforms.insurance` |
 | utilities | `provider` | **none**: a plain text field. Utilities can't upload a picture; their `img` is their type's icon |
 
@@ -388,7 +390,7 @@ Amount remaining = `amountLoaned + interestAmount − amountPaid` (`amountRemain
 **Mortgages** work differently (all in [loans.js](src/lib/loans.js)):
 - The form and card add Purchase Price, Down Payment, Loan Length, Start Date and the contributions, call `monthlyPayment` "Monthly Mortgage" and `amountPaid` "Principal Paid", and hide Amount Loaned, Interest Amount and Disbursements. Hidden values stay stored but are ignored, so there's no estimated interest and amount remaining is `amountBorrowed()` less the principal paid.
 - `amountBorrowed()` is `purchasePrice − downPayment` (`null` without a price), never `amountLoaned`. The card shows it as Amount Loaned.
-- **Principal paid** is `amountPaid` if it's entered, otherwise an estimate from `mortgageSchedule()`, so it stays current by itself. That's a standard fixed-rate schedule: `payment = P × r / (1 − (1 + r)^−n)`, with every payment due since `startDate` (today's included) assumed made on time. It also gives the scheduled payoff month, interest paid so far (shown only while principal is estimated) and total interest. It needs a price, rate and length, plus a start date for anything "so far", and doesn't handle extra payments or rate changes.
+- **Principal paid** is `amountPaid` if it's entered, otherwise an estimate from `mortgageSchedule()`, so it stays current by itself. That's a standard fixed-rate schedule: `payment = P × r / (1 − (1 + r)^−n)`, with every payment due since `startDate` (today's included) assumed made on time. It also gives the scheduled payoff month, interest paid so far (shown only while principal is estimated) and total interest. It needs a price, rate and length, plus a start date for anything "so far", and doesn't handle extra payments or rate changes. `mortgageSchedule(loan, asOf)` takes another date than today, which is how `mortgageInterestInYear(loan, year)` gets a calendar year's interest for the Taxes page's Form 1098.
 - `monthlyPayment` is the whole mortgage, but **only the user's part counts** in the Loans page totals, Home and Budgeting: `ownMonthlyPayment()`, which is `personalContribution`, or `monthlyPayment` less the contributions (at least 0) when that's empty. `mortgageCoverage()` also returns the `gap` no one covers, which the form and card point out.
 - In a loan group, the group's payment replaces all of this, so the monthly fields and contributions are hidden.
 
@@ -424,18 +426,32 @@ Payments have no dates, so the `/ 2` treats `amountPaid` as coming off the balan
 
 | Field | Values |
 |---|---|
-| `type` | `"Brokerage"` \| `"Roth IRA"` \| `"401K"` (`typesByType["investment-type"]` in [Dropdown.jsx](src/components/dropdowns/Dropdown.jsx)) |
+| `type` | `"Brokerage"` \| `"Roth IRA"` \| `"Traditional IRA"` \| `"401K"` \| `"HSA"` \| `"529 Plan"` \| `"Pension"` \| `"CD"` \| `"Crypto"` (the keys of `investmentTypes` in [investmentTypes.js](src/lib/investmentTypes.js)). Also decides which tax forms the account brings |
+| *type-specific fields* | per `investmentTypes`, below. All are strings, `""` when empty; switching types keeps the others' values |
 | `recurringInvestments` | array of recurring investments, below |
+
+[investmentTypes.js](src/lib/investmentTypes.js) says how each type looks, and `investmentTypeInfo(type)` fills in the defaults (Brokerage's wording, also used with no type):
+
+| Type | `broker` is called | Fields | Recurring ones are called, and buy |
+|---|---|---|---|
+| Brokerage | Broker | `ownership` | Investment: Stock |
+| Roth IRA, Traditional IRA | Broker | `beneficiaries` | Investment: Stock or Fund |
+| 401K | Provider | `employer`, `contributionType`, `beneficiaries` | Contribution: Fund |
+| HSA | Provider | `hsaCoverage`, `beneficiaries` | Contribution: Fund |
+| 529 Plan | Provider | `student`, `planState` | Contribution: Portfolio |
+| Pension | Provider | `employer`, `monthlyBenefit`, `benefitStartYear`, `vestedDate`, `beneficiaries` | Contribution: nothing to name |
+| CD | Bank (lists banks and brokers) | `depositAmount`, `apy`, `openDate`, `maturityDate`, `atMaturity` | None: the section only shows if it already has some, to remove them |
+| Crypto | Exchange | `heldIn`, `walletAddress` | Investment: Coin, weekends included |
 
 Recurring investment (documented in [recurringInvestments.js](src/lib/recurringInvestments.js)):
 
 ```json
 {
   "id": "uuid (created in the browser)",
-  "stock": "VOO",
+  "stock": "VOO (or a fund or coin, by account type)",
   "amount": "50",
   "frequency": "daily | weekly | biweekly | monthly",
-  "dayOfWeek": "1-5 (Mon-Fri), for weekly and biweekly",
+  "dayOfWeek": "1-5 (Mon-Fri), for weekly and biweekly; crypto also 6 (Sat) and 0 (Sun)",
   "dayOfMonth": "1-28, for monthly",
   "startDate": "YYYY-MM-DD, for biweekly: anchors which weeks it runs",
   "bankAccount": "bank account id it's paid from"
@@ -1032,7 +1048,7 @@ It uses the standard `PageHeader` (title, "N total", search over name and kind, 
 - Also loads bank accounts so it can show "from *Account*".
 - Header stat: **Invested This Month** = the sum of `investedInMonth` over every recurring investment, i.e. each amount times the number of days it runs this calendar month (the same figure Budgeting uses).
 - Filters: Broker, Type. Search: name, broker, type, **and every recurring investment's stock**.
-- Card: type chip; a **Recurring Investments** section listing stock, schedule ("Every Monday", "Every other Friday", "15th of every month", "Every market day"), funding account and amount.
+- Card: type chip; the type's own fields; a **Recurring Investments** (or Contributions) section listing stock, schedule ("Every Monday", "Every other Friday", "15th of every month", "Every market day"), funding account and amount.
 - The form edits recurring investments inline ([RecurringInvestmentFields](src/components/RecurringInvestmentFields.jsx)). Biweekly shows a **Next Investment** picker with the next two dates on the chosen weekday; whichever one you pick becomes `startDate`. Changing the weekday re-anchors `startDate` automatically (`withStartDate`).
 
 ### Credit Cards: `/expenses/credit-cards`
@@ -1108,7 +1124,7 @@ Reached from Settings, not the nav bar. Lists saved logins sorted by platform, t
 
 - Header: "Taxes", described as "*<year>* tax year · due *<Tax Day>*".
 - First, the **Tax Info** card ([TaxInfoCard](src/components/TaxInfoCard.jsx), `id="tax-info"`), with the fields in [§6](#budgeting-info-credit-scores-tax-info-and-fire-user-info) laid out two to a row: Filing Status, Date of Birth, Residency Status, State of Residence (with a "No state income tax on wages" hint for those states), Can Someone Claim You as a Dependent?, Student Status, and Children Under 17 / Other Dependents (whole numbers). Those last two are hidden, and cleared, when the answer to the dependent question is Yes. **Save Changes** is disabled until something changes; saving fetches the latest user-info again and PUTs it with only `"tax-info"` replaced, so budgeting changes from another tab aren't undone. It toasts "Tax info saved" or "Couldn't save". The page passes it the saved tax info and gets the new value back through `onSaved`, so the predictions below update as soon as it saves (not while typing).
-- One card per group in `TAX_GROUPS` (taxes.json's `groups`: **Employment**, **Student Loans**, **Bank Interest**, **Investments**). Each lists its forms needed first, then maybe, then not needed (dimmed). Each row has the form's short name, its title, "From *<who sends it>*", one sentence on why, a status pill (**Needed** in accent, **Maybe**, **Not needed**), and under them its **conditions** (`ConditionList`): a green check for met, a neutral dash for unknown, a red X for unmet, each with a screen-reader label. A not-needed row dims everything but its conditions, since they say why. The row links to the page its data came from. A group with no forms shows its `empty` text and link from taxes.json.
+- One card per group in `TAX_GROUPS` (taxes.json's `groups`: **Employment**, **Student Loans**, **Mortgage**, **Bank Interest**, **Investments**). Each lists its forms needed first, then maybe, then not needed (dimmed). Each row has the form's short name, its title, "From *<who sends it>*", one sentence on why, a status pill (**Needed** in accent, **Maybe**, **Not needed**), and under them its **conditions** (`ConditionList`): a green check for met, a neutral dash for unknown, a red X for unmet, each with a screen-reader label. A not-needed row dims everything but its conditions, since they say why. The row links to the page its data came from. A group with no forms shows its `empty` text and link from taxes.json.
 - Loads bank accounts, loans, investment accounts and `user-info` on mount; everything else is worked out by `predictTaxForms()` in [taxForms.js](src/lib/taxForms.js). A footer says it's a prediction, not tax advice.
 
 **Where the tax facts live.** Everything about the forms themselves is in [src/data/taxes.json](src/data/taxes.json), and taxForms.js only decides which apply. Its top-level keys:
@@ -1118,10 +1134,10 @@ Reached from Settings, not the nav bar. Lists saved logins sorted by platform, t
 | `thresholdsYear` | The tax year the thresholds were last checked for (2026) |
 | `groups` | `[{ name, empty: { text, href, link } }]`, in page order |
 | `incomeTypes` | Which income stream types are `employee`, `selfEmployed` and `gig` |
-| `investmentTypes` | `taxable`: the investment account types that get 1099-B/1099-DIV (just Brokerage) |
-| `forms` | One entry per form, keyed by id (`w2`, `1099-nec`, `1099-k`, `w2-or-1099`, `schedule-c`, `schedule-se`, `1098-e`, `student-loan-deduction`, `1099-int`, `schedule-b`, `1099-b`, `1099-div`, `form-8949`, `schedule-d`) |
+| `investmentTypes` | Which investment account types get which forms: `brokerage` (1099-B/1099-DIV), `crypto` (1099-DA) and `interest` (1099-INT, for CDs) |
+| `forms` | One entry per form, keyed by id (`w2`, `1099-nec`, `1099-k`, `w2-or-1099`, `schedule-c`, `schedule-se`, `1098-e`, `student-loan-deduction`, `1098`, `1099-int`, `schedule-b`, `1099-b`, `1099-div`, `1099-da`, `form-8949`, `schedule-d`) |
 
-Each form entry has `form` (short name), `title`, `group`, `issuer` (who sends it, `null` for one the user files), `sentBy` (deadline for sending it, `null` for filed forms), `attachTo` (what a filed form goes with), `reports` (what's on it), `conditions` (`{ "<id>": "<template>" }`, in display order: what must be true for the form to be needed), `threshold`, `href` (the page its data comes from), `irs` (the IRS's About page) and `reasons`: one template per outcome (`needed`, `maybe`, `notNeeded`, `notAllowed`), filled in by `fill()`. `{threshold}`, `{sentBy}`, `{taxYear}` and `{from}` work in every template, conditions included; the rest are passed by the rule that uses it. A few have extras: `limit` and `notAllowedFor` (keyed `dependent` or a filing status) on the deduction, `federalFrom` on 1098-E, `holdings` on 1099-DIV, `fallbackGroup` on Schedule B.
+Each form entry has `form` (short name), `title`, `group`, `issuer` (who sends it, `null` for one the user files), `sentBy` (deadline for sending it, `null` for filed forms), `attachTo` (what a filed form goes with), `reports` (what's on it), `conditions` (`{ "<id>": "<template>" }`, in display order: what must be true for the form to be needed), `threshold`, `href` (the page its data comes from), `irs` (the IRS's About page) and `reasons`: one template per outcome (`needed`, `maybe`, `notNeeded`, `notAllowed`, and 1098's `notStarted` and `paidOff`), filled in by `fill()`. `{threshold}`, `{sentBy}`, `{taxYear}` and `{from}` work in every template, conditions included; the rest are passed by the rule that uses it. A few have extras: `limit` and `notAllowedFor` (keyed `dependent` or a filing status) on the deduction, `federalFrom` on 1098-E, `holdings` on 1099-DIV, `fallbackGroup` on Schedule B, `investingHref` on 1099-INT (its link when a bank's only interest is from CDs).
 
 `threshold` is `null`, a number, `{ "amount": …, "transactions": … }` for one with two conditions (1099-K), or `{ "<year>": amount }` for one that changed over time (1099-NEC: `{ "2025": 600, "2026": 2000 }`), where `thresholdFor()` uses the latest year up to the tax year. Every predicted form carries `issuer`, `sentBy`, `attachTo`, `reports` and `irs` from its entry, though the page doesn't show them yet.
 
@@ -1137,14 +1153,16 @@ The rules. A form is **listed** when the first column's data exists; its **condi
 | Schedule SE | Same | `selfEmployed` ✓ · `overThreshold` ✓ if the streams' yearly total is $400+, ✗ if it's under, – if they don't say an amount (expenses aren't tracked, so income stands in for profit) |
 | 1098-E, one per `provider` | Any Student Loans loan | `hasLoans` ✓ · `madePayments` ✓ if one has `amountPaid` above 0, else ✗ · `overThreshold` – if paid, else ✗ |
 | Schedule 1 (student loan interest deduction, up to $2,500; links to the Tax Info card) | Same loans | `paidInterest` – if any payments, else ✗ · `notDependent` from `claimedAsDependent` · `notMarriedSeparate` from `filingStatus` · `underIncomeLimit` – . Unanswered tax info is –, not ✗ |
-| 1099-INT, one per `bank` | Accounts with an `apy` above 0; others (and banks with none) aren't listed | `earnsInterest` ✓ · `overThreshold` ($10) – |
-| 1099-B, one per `broker` | Accounts whose `type` is in `investmentTypes.taxable` (Brokerage) | `taxableAccount` ✓ · `sold` – |
+| 1098, one per mortgage (the threshold applies to each) | Any Mortgage loan | `hasMortgage` ✓ · `started` ✗ if `startDate` is after the tax year, ✓ if it isn't or there's an `amountPaid`, else – · `overThreshold` ($600) ✓ or ✗ from `mortgageInterestInYear()`, – without a full schedule or if the principal entered covers the whole loan (`isMortgagePaidOff()`) |
+| 1099-INT, one per `bank` (a CD's `broker` counts as its bank) | Bank accounts with an `apy` above 0, and investment accounts whose `type` is in `investmentTypes.interest` (CD); other accounts (and banks with none) aren't listed | `earnsInterest` ✓ · `overThreshold` ($10) – |
+| 1099-B, one per `broker` | Accounts whose `type` is in `investmentTypes.brokerage` (Brokerage) | `taxableAccount` ✓ · `sold` – |
 | 1099-DIV, one per `broker` | Same | `taxableAccount` ✓ · `overThreshold` ($10) –. The reason names the stocks in their recurring investments |
-| Form 8949 | Any taxable investment account | `taxableAccount` ✓ · `sold` – |
+| 1099-DA, one per `broker` | Accounts whose `type` is in `investmentTypes.crypto` (Crypto) | `cryptoAccount` ✓ · `sold` – |
+| Form 8949 | Any brokerage or crypto account | `taxableAccount` ✓ · `sold` – |
 | Schedule D | Same | `taxableAccount` ✓ · `soldOrDistributions` – |
-| Schedule B | Any 1099-INT or taxable investment account; under Bank Interest when there's a 1099-INT, otherwise Investments | `hasIncome` ✓ · `overThreshold` ($1,500) – |
+| Schedule B | Any 1099-INT or 1099-DIV (so not for crypto alone); under Bank Interest when there's a 1099-INT, otherwise Investments | `hasIncome` ✓ · `overThreshold` ($1,500) – |
 
-Roth IRA and 401K accounts get none of the investment forms: what happens inside them isn't reported until money is taken out.
+Roth IRA, Traditional IRA, 401K, HSA, 529 Plan and Pension accounts get none of the investment forms: what happens inside them isn't reported until money is taken out.
 
 The yearly income in the reasons is `yearlyIncome()`: `paidInMonth()` summed over the tax year's twelve months, as if paid all year at the current pay, before any 401K contribution. Bank accounts have no balance and loan payments have no dates, so 1099-INT and 1098-E can't be more than "maybe". Sales and dividends aren't tracked at all, so every investment form is "maybe".
 
@@ -1228,7 +1246,7 @@ All date math uses **local time at midnight** (`startOfToday()`), so time zones 
 
 ### [recurringInvestments.js](src/lib/recurringInvestments.js)
 
-Only **weekends** are skipped. Market holidays are not accounted for.
+Only **weekends** are skipped, and not for crypto (`weekends` in investmentTypes.js): there `daily` is every day, Saturday and Sunday can be picked, and monthly dates don't move. That's why the functions take the account's type. Market holidays are not accounted for.
 
 | Frequency | Runs on |
 |---|---|
@@ -1237,10 +1255,10 @@ Only **weekends** are skipped. Market holidays are not accounted for.
 | `biweekly` | `dayOfWeek` days that are a multiple of 14 days from `startDate` |
 | `monthly` | `dayOfMonth`; if that's a Saturday it moves +2 days, if a Sunday +1, i.e. to the following Monday |
 
-- `isInvestmentDay(inv, date)` is the core predicate.
-- `nextInvestmentDate(inv)` scans the next 40 days; it returns `null` if the schedule is incomplete.
-- `investedInMonth(inv, date)` = `amount × (number of run days in that calendar month)`. A weekly $50 investment can cost $200 or $250 depending on the month.
-- `describeSchedule`, `allRecurringInvestments(accounts)` (flattens to `{investment, account}`), and `investmentName` ("VOO · My Roth IRA").
+- `isInvestmentDay(inv, date, accountType)` is the core predicate.
+- `nextInvestmentDate(inv, accountType)` scans the next 40 days; it returns `null` if the schedule is incomplete.
+- `investedInMonth(inv, accountType, date)` = `amount × (number of run days in that calendar month)`. A weekly $50 investment can cost $200 or $250 depending on the month.
+- `describeSchedule`, `allRecurringInvestments(accounts)` (flattens to `{investment, account}`), `holdingName` ("VOO", or "Contribution"), and `investmentName` ("VOO · My Roth IRA").
 - `withStartDate(schedule)`, `nextMatchingDate(matches)` and `countInMonth(matches, date)` are generic, and income streams use them too.
 
 ### [incomeStreams.js](src/lib/incomeStreams.js)
@@ -1287,12 +1305,12 @@ Items costing 0 this month are left out.
 
 | `type` | Renders | Value stored |
 |---|---|---|
-| `bank`, `broker`, `subscription`, `loan-provider`, `health-insurance-provider`, `insurance-provider` | `LogoDropdown` of built-in platforms + **Other** (`customLogo`, `onCustomLogoChange`: the form's `img`) | platform name |
+| `bank`, `broker`, `subscription`, `loan-provider`, `cd-provider`, `health-insurance-provider`, `insurance-provider` | `LogoDropdown` of built-in platforms + **Other** (`customLogo`, `onCustomLogoChange`: the form's `img`) | platform name |
 | `bank-account` | `LogoDropdown` of *your* bank accounts, no Other | bank account id |
 | `payment-method` | `LogoDropdown` of your cards (credit + debit), no Other | `credit:<id>` / `debit:<id>` |
 | `insurance-type`, `investment-type`, `loan-type`, `utility-type`, `subscription-type`, `income-type`, `payment-type`, `expense-category` | `TypeDropdown`; choosing **Other** shows a text input (`otherValue`, `onOtherChange`) | type string |
 
-Placeholders are generated from the type: "Select a bank", "Search loan providers...", "Enter broker name", "No bank accounts found". "An" is used before a/e/i/o only, so the result reads "Select a utility type". An unknown type throws.
+Placeholders are generated from the type: "Select a bank", "Search loan providers...", "Enter broker name", "No bank accounts found". "An" is used before a/e/i/o only, so the result reads "Select a utility type". A platform dropdown's `label` replaces the type in them ("Select an exchange"). An unknown type throws.
 
 **`LogoDropdown`** is a searchable button-plus-panel. Options are `{ name, image?, value?, detail?, keywords? }`; the search matches `name` and `keywords`. It closes on an outside click and autofocuses its search box.
 
@@ -1405,7 +1423,7 @@ Things that surprise people, collected in one place. Some are deliberate trade-o
 
 **Inconsistent conventions**
 - Credit card and loan (and loan group) `paymentMethod` is a **bare bank account id**, while subscription and insurance `paymentMethod` is **`credit:`/`debit:`-prefixed**. They're different dropdown types under the same field name.
-- Monthly recurring investments on a weekend move to the following Monday, while paydays never move.
+- Monthly recurring investments on a weekend move to the following Monday (except crypto), while paydays never move.
 - Saved logins for utilities show the utility's **type icon** in the Password Manager, because the login takes its picture from an item's `img`.
 - The Investing page lives at `/accounts/investing`, but its API slug is `investment-accounts`.
 - Indentation: 2 spaces in `src/app/*` pages, 4 spaces in components, lib and api routes.
@@ -1445,6 +1463,10 @@ Edit `insuranceTypeFields` in [AddInsuranceModal.jsx](src/components/modals/AddI
 ### Add a loan type
 
 Add it to `typesByType["loan-type"]` in Dropdown.jsx.
+
+### Add an investment account type
+
+Add it to `investmentTypes` in [investmentTypes.js](src/lib/investmentTypes.js), with its fields and wording; the form, card and dropdown follow. If it's taxed while the money stays in it, also add it to the matching list in `investmentTypes` in [taxes.json](src/data/taxes.json).
 
 ### Change the FIRE flowchart
 

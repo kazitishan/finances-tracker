@@ -18,9 +18,17 @@
       }
     },
     {
+      "name": "Mortgage",
+      "empty": {
+        "text": "No mortgages yet.",
+        "href": "/expenses/loans",
+        "link": "Go to Loans"
+      }
+    },
+    {
       "name": "Bank Interest",
       "empty": {
-        "text": "No bank accounts with an APY yet.",
+        "text": "No bank accounts with an APY, or CDs, yet.",
         "href": "/accounts/bank-accounts",
         "link": "Go to Bank Accounts"
       }
@@ -28,7 +36,7 @@
     {
       "name": "Investments",
       "empty": {
-        "text": "No brokerage accounts yet. Retirement accounts like a Roth IRA or 401K don't get these forms unless you take money out.",
+        "text": "No brokerage or crypto accounts yet. Retirement accounts, HSAs and 529 plans don't get these forms unless you take money out.",
         "href": "/accounts/investing",
         "link": "Go to Investing"
       }
@@ -49,8 +57,14 @@
     ]
   },
   "investmentTypes": {
-    "taxable": [
+    "brokerage": [
       "Brokerage"
+    ],
+    "crypto": [
+      "Crypto"
+    ],
+    "interest": [
+      "CD"
     ]
   },
   "forms": {
@@ -223,6 +237,30 @@
         "notNeeded": "Nothing to deduct until you've paid interest."
       }
     },
+    "1098": {
+      "form": "1098",
+      "title": "Mortgage Interest Statement",
+      "group": "Mortgage",
+      "issuer": "Your mortgage lender or servicer",
+      "sentBy": "January 31",
+      "attachTo": null,
+      "reports": "The mortgage interest you paid during the year, plus any points and the balance left on the loan.",
+      "conditions": {
+        "hasMortgage": "You have a mortgage with {from} ({name})",
+        "started": "Its payments started by the end of {taxYear}",
+        "overThreshold": "You paid {threshold} or more in interest on it in {taxYear}"
+      },
+      "threshold": 600,
+      "href": "/expenses/loans",
+      "irs": "https://www.irs.gov/forms-pubs/about-form-1098",
+      "reasons": {
+        "needed": "About {interest} of interest for {taxYear}, going by its payment schedule. Your lender sends it by {sentBy}. The interest only lowers your taxes if you itemize deductions.",
+        "maybe": "Sent if you paid {threshold} or more in interest. Fill in the mortgage's price, rate, length and start date to estimate it.",
+        "notNeeded": "About {interest} of interest for {taxYear}, going by its payment schedule. Lenders only have to send one for {threshold} or more.",
+        "notStarted": "Payments start after {taxYear}. You'd only get one if you paid {threshold} or more in interest or points at closing.",
+        "paidOff": "This mortgage is paid off, so it depends on whether you paid {threshold} or more in interest on it during {taxYear}."
+      }
+    },
     "1099-int": {
       "form": "1099-INT",
       "title": "Interest Income",
@@ -240,7 +278,8 @@
       "irs": "https://www.irs.gov/forms-pubs/about-form-1099-int",
       "reasons": {
         "maybe": "{accounts} {verb} interest. The bank sends one if it paid you {threshold} or more; less is still taxable."
-      }
+      },
+      "investingHref": "/accounts/investing"
     },
     "schedule-b": {
       "form": "Schedule B",
@@ -301,6 +340,25 @@
       },
       "holdings": " You buy {stocks}, which may pay dividends."
     },
+    "1099-da": {
+      "form": "1099-DA",
+      "title": "Digital Asset Proceeds From Broker Transactions",
+      "group": "Investments",
+      "issuer": "Your crypto exchange or broker",
+      "sentBy": "February 15",
+      "attachTo": null,
+      "reports": "Each sale or trade of crypto or other digital assets through a broker, and what you got for it.",
+      "conditions": {
+        "cryptoAccount": "You have a crypto account at {from}",
+        "sold": "You sold, traded or spent crypto from it during {taxYear}"
+      },
+      "threshold": null,
+      "href": "/accounts/investing",
+      "irs": "https://www.irs.gov/forms-pubs/about-form-1099-da",
+      "reasons": {
+        "maybe": "Sent if you sold or traded crypto in {accounts} during {taxYear}. Buying and holding doesn't count. Sales from your own wallet may not get one, but are still taxable."
+      }
+    },
     "form-8949": {
       "form": "Form 8949",
       "title": "Sales and Other Dispositions of Capital Assets",
@@ -308,16 +366,16 @@
       "issuer": null,
       "sentBy": null,
       "attachTo": "Schedule D",
-      "reports": "Each investment you sold, from your 1099-B, with its gain or loss.",
+      "reports": "Each investment you sold, from your 1099-B or 1099-DA, with its gain or loss.",
       "conditions": {
-        "taxableAccount": "You have a taxable brokerage account",
+        "taxableAccount": "You have a taxable brokerage or crypto account",
         "sold": "You sold investments in {taxYear}"
       },
       "threshold": null,
       "href": "/accounts/investing",
       "irs": "https://www.irs.gov/forms-pubs/about-form-8949",
       "reasons": {
-        "maybe": "Only if you sold investments. Some sales reported to the IRS can go straight on Schedule D instead."
+        "maybe": "Only if you sold investments or crypto. Some sales reported to the IRS can go straight on Schedule D instead."
       }
     },
     "schedule-d": {
@@ -329,14 +387,14 @@
       "attachTo": "Form 1040",
       "reports": "Your total capital gains and losses for the year, short-term and long-term.",
       "conditions": {
-        "taxableAccount": "You have a taxable brokerage account",
+        "taxableAccount": "You have a taxable brokerage or crypto account",
         "soldOrDistributions": "You sold investments or got capital gain distributions in {taxYear}"
       },
       "threshold": null,
       "href": "/accounts/investing",
       "irs": "https://www.irs.gov/forms-pubs/about-schedule-d-form-1040",
       "reasons": {
-        "maybe": "Only if you sold investments or got capital gain distributions you can't report straight on your 1040."
+        "maybe": "Only if you sold investments or crypto, or got capital gain distributions you can't report straight on your 1040."
       }
     }
   }

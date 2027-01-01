@@ -2,24 +2,26 @@
 
 import InfoCard from "@/components/ui/InfoCard";
 import DetailSection, { NotesSection } from "@/components/ui/DetailSection";
+import { TypeFieldRows } from "@/components/TypeFields";
 import LoginDetailRow from "@/components/info/LoginDetailRow";
 import { formatCurrency } from "@/lib/formUtils";
-import { describeSchedule } from "@/lib/recurringInvestments";
+import { investmentTypeInfo } from "@/lib/investmentTypes";
+import { describeSchedule, holdingName } from "@/lib/recurringInvestments";
 import { itemName } from "@/lib/itemNames";
 
-function RecurringInvestmentsSection({ investments, bankAccounts }) {
+function RecurringInvestmentsSection({ investments, accountType, bankAccounts }) {
     if (investments.length === 0) return null;
 
     return (
-        <DetailSection title="Recurring Investments">
+        <DetailSection title={`Recurring ${investmentTypeInfo(accountType).recurring ?? "Investment"}s`}>
             <ul>
                 {investments.map((investment) => {
                     const bankAccount = bankAccounts.find((account) => account.id === investment.bankAccount);
-                    const details = [describeSchedule(investment), bankAccount && `from ${itemName("bank-accounts", bankAccount)}`];
+                    const details = [describeSchedule(investment, accountType), bankAccount && `from ${itemName("bank-accounts", bankAccount)}`];
                     return (
                         <li key={investment.id} className="flex items-center gap-3 border-b border-[var(--border)] py-1.5 text-sm last:border-b-0">
                             <div className="min-w-0 flex-1">
-                                <div className="truncate font-medium">{investment.stock || "Unnamed Stock"}</div>
+                                <div className="truncate font-medium">{holdingName(investment, accountType)}</div>
                                 <div className="truncate text-xs text-muted">{details.filter(Boolean).join(" · ") || "No schedule set"}</div>
                             </div>
                             {investment.amount && <span className="tabular-nums">{formatCurrency(investment.amount)}</span>}
@@ -43,7 +45,8 @@ function InvestmentAccountInfo({ account, bankAccounts = [], onEdit }) {
             onEdit={onEdit}
         >
             <LoginDetailRow username={account.loginUsername} password={account.loginPassword} />
-            <RecurringInvestmentsSection investments={account.recurringInvestments || []} bankAccounts={bankAccounts} />
+            <TypeFieldRows fields={investmentTypeInfo(account.type).fields} values={account} />
+            <RecurringInvestmentsSection investments={account.recurringInvestments || []} accountType={account.type} bankAccounts={bankAccounts} />
             <NotesSection notes={account.notes} />
         </InfoCard>
     );

@@ -74,7 +74,7 @@ function InvestmentAccounts() {
 
   // What the recurring investments put in this month, counting each time one goes through.
   const monthlyTotal = allRecurringInvestments(accounts)
-    .reduce((sum, { investment }) => sum + investedInMonth(investment), 0);
+    .reduce((sum, { investment, account }) => sum + investedInMonth(investment, account.type), 0);
 
   const filters = useUrlFilters(accounts, [
     { key: "broker", label: "Broker", getValue: (account) => account.broker, getImage: (name, items) => imageOf(items) },
