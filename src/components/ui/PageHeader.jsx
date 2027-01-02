@@ -1,6 +1,7 @@
 import { ArrowUpDownIcon, PlusIcon } from "@/components/ui/icons";
 import SearchInput from "@/components/ui/SearchInput";
 import FilterMenu from "@/components/ui/FilterMenu";
+import StatTile from "@/components/ui/StatTile";
 
 // The top of every page. Rearrange and Add show only when their handlers are passed, after any extra `actions`
 // (buttons a page adds, like Loans' New Group); the search and filter row shows once there's something to search
@@ -48,14 +49,13 @@ function PageHeader({
                     </div>
                 )}
             </div>
-            {(visibleStats.length > 0 || description) && (
-                <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
+            {description && <p className="mt-1 text-sm text-muted">{description}</p>}
+            {/* Always three columns, so tiles are the same size on every page. */}
+            {visibleStats.length > 0 && (
+                <div className="mt-4 grid grid-cols-3 gap-3">
                     {visibleStats.map((stat) => (
-                        <span key={stat.label}>
-                            {stat.label}: <span className="font-medium text-foreground">{stat.value}</span>
-                        </span>
+                        <StatTile key={stat.label} {...stat} outlined />
                     ))}
-                    {description && <span>{description}</span>}
                 </div>
             )}
             {onSearchChange && searchable && (

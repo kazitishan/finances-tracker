@@ -240,6 +240,7 @@ input[type="radio"], input[type="checkbox"] {
   }
   .card .logo-tile { transition: filter 0.2s, opacity 0.2s; }
   .card[data-muted="true"] .logo-tile { filter: grayscale(1); opacity: 0.5; }
+  .card[data-muted="true"] .progress > div { background: var(--muted); }
   .card[data-muted="true"] .key-stat-value { color: var(--muted); }
   .card[data-muted="true"] :is(.key-stat-box, .link-btn:not(.card-action)) {
     background: var(--surface-hover);
@@ -250,6 +251,11 @@ input[type="radio"], input[type="checkbox"] {
     @apply flex items-center justify-center shrink-0 rounded-xl overflow-hidden;
     width: 2.5rem;
     height: 2.5rem;
+  }
+  /* A hairline over the picture's edge, so logos with a white background still read as tiles */
+  .logo-tile:not(:empty) {
+    outline: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent);
+    outline-offset: -1px;
   }
 
   /* Square image picker sized to sit beside a .field */
@@ -295,6 +301,16 @@ input[type="radio"], input[type="checkbox"] {
 
   /* A status at the right of a row or section, like "In 3 days", "Needed" or "All done"; colored by whoever uses it */
   .pill { @apply inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-xs font-medium; }
+
+  /* ProgressBar. Its inner div is the filled part. */
+  .progress {
+    @apply h-1.5 overflow-hidden rounded-full;
+    background: var(--border);
+  }
+  .progress > div {
+    @apply h-full rounded-full transition-[width] duration-300;
+    background: var(--accent);
+  }
 
   /* The message in a card section with nothing in it yet. A whole page with nothing uses EmptyState. */
   .empty-note {

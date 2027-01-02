@@ -26,6 +26,19 @@ export function amountRemaining(loan) {
     return borrowed + Number(loan.interestAmount || 0) - Number(loan.amountPaid || 0);
 }
 
+// How much of everything owed on `loans` is paid off, from 0 to 1, leaving out loans whose amount remaining isn't known.
+// Null if there's nothing to go by.
+export function paidShare(loans) {
+    const known = loans.filter((loan) => amountRemaining(loan) !== null);
+    const sum = (amounts) => amounts.reduce((total, amount) => total + amount, 0);
+    const owed = sum(known.map((loan) => amountBorrowed(loan) + (isMortgage(loan) ? 0 : Number(loan.interestAmount || 0))));
+    if (owed <= 0) return null;
+    return Math.min(1, Math.max(0, 1 - sum(known.map(amountRemaining)) / owed));
+}
+
+// Rounded down, so a loan isn't called 100% paid before it is. The tiny addition keeps 0.29 * 100 from becoming 28.
+export const formatPaidShare = (share) => `${Math.floor(share * 100 + 1e-6)}% paid`;
+
 const daysSince = (date) => Math.max(0, -daysUntil(date));
 
 // Simple interest so far: each disbursement accrues daily from its date to today. Payments have no dates, so
@@ -144,11 +157,13 @@ function LoanInfo({ loan, group, bankAccounts = [], onEdit }) {
     const paidLabel = mortgage ? `Principal Paid${isEstimate ? " (Estimated)" : ""}` : "Amount Paid";
     const downPercent = Number(loan.purchasePrice) > 0 ? Math.round((Number(loan.downPayment) / Number(loan.purchasePrice)) * 1000) / 10 : null;
     const remaining = amountRemaining(loan);
+    const share = paidShare([loan]);
     const interest = estimatedInterest(loan);
     const remainingStat = remaining !== null && {
         label: "Amount Remaining",
         value: formatCurrency(remaining),
-        caption: group ? null : "remaining",
+        caption: group ? null : ["remaining", share !== null && formatPaidShare(share)].filter(Boolean).join(" · "),
+        progress: group ? null : share,
         lines: [
             { label: "Amount Loaned", value: formatCurrency(amountBorrowed(loan)) },
             !mortgage && { label: "Interest Amount", value: `+ ${formatCurrency(loan.interestAmount || 0)}` },

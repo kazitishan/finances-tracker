@@ -3,11 +3,13 @@
 import { useState } from "react";
 import Image from "next/image";
 import { ArrowUpRightIcon, ChevronDownIcon, PencilIcon } from "@/components/ui/icons";
+import ProgressBar from "@/components/ui/ProgressBar";
 import { linkHref } from "@/lib/formUtils";
 
 // Header layout shared by every card: subtitle for identifying details, tags for categories
-// (strings, or { label, tone: "danger" } for warnings), and an optional `stat` ({ label, value, caption, lines }) for the single key figure,
+// (strings, or { label, tone: "danger" } for warnings), and an optional `stat` ({ label, value, caption, lines, progress }) for the single key figure,
 // shown in the header and again on its own line when expanded. `lines` ([{ label, value }]) add up to it, and are shown above it when expanded.
+// `progress` (0 to 1) draws a bar under it in the header.
 // `muted` greys the card out, for an item that isn't in use now; `action` is an extra button, before Edit.
 // Edit and `action` show only while the card is expanded.
 // `nested` makes it a compact row inside another card, with a line above it instead of a border around it.
@@ -60,6 +62,7 @@ function InfoCard({ image, imageAlt, title, subtitle, tags = [], stat, link, nes
                     <div className="key-stat">
                         <div className={nested ? "text-sm font-medium tabular-nums" : "key-stat-value"}>{stat.value}</div>
                         {stat.caption && <div className="key-stat-label">{stat.caption}</div>}
+                        {typeof stat.progress === "number" && <ProgressBar share={stat.progress} className="mt-1.5" />}
                     </div>
                 )}
                 {link && !nested && (

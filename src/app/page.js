@@ -22,6 +22,21 @@ import { FileTextIcon, GaugeIcon } from "@/components/ui/icons";
 const INCOMING_TYPES = ["Income Streams", "Interest Payments"];
 const REMINDER_TYPES = ["Credit Score", "Taxes"];
 
+// The list's sections, by how many days away a payment is at most.
+const SECTIONS = [
+  { title: "Next 7 Days", maxDays: 7 },
+  { title: "Within 30 Days", maxDays: 30 },
+  { title: "Later", maxDays: Infinity },
+];
+
+// `payments` split into SECTIONS, leaving out empty ones.
+function sectionsOf(payments) {
+  return SECTIONS.map((section, index) => {
+    const after = index === 0 ? -1 : SECTIONS[index - 1].maxDays;
+    return { ...section, payments: payments.filter(({ days }) => days > after && days <= section.maxDays) };
+  }).filter((section) => section.payments.length > 0);
+}
+
 function showGroup(payment) {
   if (REMINDER_TYPES.includes(payment.type)) return "Reminders";
   return INCOMING_TYPES.includes(payment.type) ? "Payments" : "Expenses";
@@ -170,6 +185,43 @@ function buildPayments(cards, subscriptions, bankAccounts, loans, loanGroups, po
     .sort((a, b) => a.days - b.days);
 }
 
+// Money coming in is green with a plus. The pill has a set width, so amounts line up from row to row.
+function PaymentRow({ payment }) {
+  const incoming = INCOMING_TYPES.includes(payment.type);
+
+  return (
+    <Link href={payment.href} className="card flex items-center gap-3 p-4">
+      <div className={`logo-tile${payment.icon ? " bg-[var(--surface-hover)] text-muted" : ""}`}>
+        {payment.icon && <payment.icon size={20} />}
+        {payment.image && (
+          <Image src={payment.image} alt="" width={40} height={40} className="h-full w-full object-cover" />
+        )}
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="truncate font-medium">{payment.name}</div>
+        <div className="truncate text-sm text-muted">
+          {payment.kind} · {payment.date.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}
+        </div>
+      </div>
+      {payment.amount && (
+        <span className={`shrink-0 font-semibold tabular-nums ${incoming ? "text-[var(--accent)]" : ""}`}>
+          {incoming && "+"}
+          {payment.amount}
+        </span>
+      )}
+      <span
+        className={`pill min-w-24 justify-center ${
+          payment.days <= 3
+            ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+            : "bg-[var(--surface-hover)] text-muted"
+        }`}
+      >
+        {formatDaysUntil(payment.days)}
+      </span>
+    </Link>
+  );
+}
+
 function Home() {
   const [payments, setPayments] = useState([]);
   const [search, setSearch] = useState("");
@@ -220,33 +272,16 @@ function Home() {
       {loaded && payments.length === 0 && <EmptyState>Nothing coming up.</EmptyState>}
       {payments.length > 0 && filteredPayments.length === 0 && <NoMatches query={search} />}
 
-      <div className="flex flex-col gap-3">
-        {filteredPayments.map((payment) => (
-          <Link key={payment.id} href={payment.href} className="card flex items-center gap-3 p-4">
-            <div className={`logo-tile${payment.icon ? " bg-[var(--surface-hover)] text-muted" : ""}`}>
-              {payment.icon && <payment.icon size={20} />}
-              {payment.image && (
-                <Image src={payment.image} alt="" width={40} height={40} className="h-full w-full object-cover" />
-              )}
+      <div className="flex flex-col gap-6">
+        {sectionsOf(filteredPayments).map((section) => (
+          <section key={section.title}>
+            <h2 className="mb-2 text-sm font-semibold">{section.title}</h2>
+            <div className="flex flex-col gap-3">
+              {section.payments.map((payment) => (
+                <PaymentRow key={payment.id} payment={payment} />
+              ))}
             </div>
-            <div className="min-w-0 flex-1">
-              <div className="truncate font-medium">{payment.name}</div>
-              <div className="truncate text-sm text-muted">
-                {payment.kind}
-                {payment.amount ? ` · ${payment.amount}` : ""} ·{" "}
-                {payment.date.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}
-              </div>
-            </div>
-            <span
-              className={`pill ${
-                payment.days <= 3
-                  ? "bg-[var(--accent-soft)] text-[var(--accent)]"
-                  : "bg-[var(--surface-hover)] text-muted"
-              }`}
-            >
-              {formatDaysUntil(payment.days)}
-            </span>
-          </Link>
+          </section>
         ))}
       </div>
     </div>

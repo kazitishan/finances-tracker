@@ -11,7 +11,7 @@ function HeaderCell({ className = "", children }) {
 
 function OtherExpensesTable({ expenses, onEdit }) {
     return (
-        <div className="card">
+        <div className="card overflow-hidden">
             <table className="w-full table-fixed text-left text-sm">
                 <thead>
                     <tr className="border-b border-[var(--border)]">
@@ -27,12 +27,12 @@ function OtherExpensesTable({ expenses, onEdit }) {
                         const category = typeLabel(expense.category, expense.otherCategory);
                         const name = itemName("other-expenses", expense);
                         return (
-                            <tr key={expense.id} className="border-b border-[var(--border)] last:border-b-0">
+                            <tr key={expense.id} className="border-b border-[var(--border)] transition-colors duration-100 last:border-b-0 hover:bg-[var(--surface-hover)]">
                                 <td className="px-4 py-2.5">
                                     <div className="truncate font-medium" title={name}>{name}</div>
                                 </td>
                                 <td className="truncate px-4 py-2.5 text-muted" title={category}>{category || "—"}</td>
-                                <td className="px-4 py-2.5 text-right tabular-nums">{expense.price ? formatCurrency(expense.price) : "—"}</td>
+                                <td className="px-4 py-2.5 text-right font-medium tabular-nums">{expense.price ? formatCurrency(expense.price) : "—"}</td>
                                 <td className="px-4 py-2.5">
                                     {expense.link ? (
                                         <a href={linkHref(expense.link)} target="_blank" rel="noopener noreferrer" className="link-btn" aria-label={`Open ${name}`}>

@@ -11,6 +11,8 @@ import AffixInput from "@/components/ui/AffixInput";
 import DetailRow from "@/components/ui/DetailRow";
 import PageHeader from "@/components/ui/PageHeader";
 import PauseButton from "@/components/ui/PauseButton";
+import ProgressBar from "@/components/ui/ProgressBar";
+import StatTile from "@/components/ui/StatTile";
 import { formatCurrency, inputClasses, maskLast4, months, onlyDecimal } from "@/lib/formUtils";
 import { incomeFrequencies, isEstimated, nextPayday, paidInMonth, split401k, takeHomeInMonth } from "@/lib/incomeStreams";
 import { getBankAccounts } from "@/util/getBankAccounts";
@@ -173,17 +175,6 @@ function LegendRow({ row, share, hovered, onHover, onSelect, withChevronSlot }) 
         <div className={className} {...hoverProps}>{content}</div>
       )}
     </li>
-  );
-}
-
-function StatTile({ label, value, tone }) {
-  return (
-    <div className="rounded-xl bg-[var(--surface-hover)] px-3 py-2.5">
-      <div className="text-xs text-muted">{label}</div>
-      <div className={`mt-0.5 text-lg font-semibold tabular-nums ${TONE_CLASSES[tone] ?? ""}`}>
-        {value}
-      </div>
-    </div>
   );
 }
 
@@ -653,6 +644,13 @@ export default function BudgetingPage() {
                 ))}
               </div>
 
+              {!opened && income > 0 && (
+                <div className="mt-4">
+                  <ProgressBar share={spending / income} tone={leftOver < 0 ? "danger" : undefined} />
+                  <div className="mt-1.5 text-xs tabular-nums text-muted">{percentOf(spending, income)} of income spent</div>
+                </div>
+              )}
+
               {!legendBelowChart && legend}
             </div>
           </div>
@@ -701,10 +699,11 @@ export default function BudgetingPage() {
               <div key={category.key} className="min-w-0">
                 <div className="flex items-center gap-2 text-sm font-medium">
                   <Swatch color={category.color} />
-                  <span className="flex-1">{category.label}</span>
-                  <Link href={category.href} className="icon-btn -mr-1.5" aria-label={`Go to ${category.label}`}>
+                  <span>{category.label}</span>
+                  <Link href={category.href} className="icon-btn -ml-1.5" aria-label={`Go to ${category.label}`}>
                     <ArrowUpRightIcon size={14} />
                   </Link>
+                  <span className="ml-auto tabular-nums">{formatCurrency(sum(expenses[category.key].map((item) => item.amount)))}</span>
                 </div>
                 <ul className="mt-1.5">
                   {expenses[category.key].map((item) => (

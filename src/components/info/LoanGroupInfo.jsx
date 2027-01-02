@@ -5,7 +5,8 @@ import Image from "next/image";
 import { formatCurrency, maskLast4, ordinal } from "@/lib/formUtils";
 import { NotesSection } from "@/components/ui/DetailSection";
 import { ChevronDownIcon, PencilIcon } from "@/components/ui/icons";
-import LoanInfo, { amountRemaining, estimatedInterest } from "@/components/info/LoanInfo";
+import ProgressBar from "@/components/ui/ProgressBar";
+import LoanInfo, { amountRemaining, estimatedInterest, formatPaidShare, paidShare } from "@/components/info/LoanInfo";
 import { itemName } from "@/lib/itemNames";
 import { imageOf } from "@/lib/logos";
 
@@ -45,6 +46,7 @@ function LoanGroupInfo({ group, loans, shownLoans, bankAccounts = [], onEdit, on
     const providers = [...new Set(loans.map((loan) => loan.provider).filter(Boolean))];
     const image = imageOf(loans);
     const remaining = totalOf(loans.map(amountRemaining));
+    const share = paidShare(loans);
     const interest = totalOf(loans.map(estimatedInterest));
     const account = bankAccounts.find((account) => account.id === group.paymentMethod);
     const hiddenCount = loans.length - shownLoans.length;
@@ -77,7 +79,10 @@ function LoanGroupInfo({ group, loans, shownLoans, bankAccounts = [], onEdit, on
                 {remaining !== null && (
                     <div className="key-stat">
                         <div className="key-stat-value text-lg">{formatCurrency(remaining)}</div>
-                        <div className="key-stat-label">total remaining</div>
+                        <div className="key-stat-label">
+                            {["total remaining", share !== null && formatPaidShare(share)].filter(Boolean).join(" · ")}
+                        </div>
+                        {share !== null && <ProgressBar share={share} className="mt-1.5" />}
                     </div>
                 )}
                 {expanded && (
