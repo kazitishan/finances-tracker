@@ -8,7 +8,7 @@ import { DownloadIcon } from "@/components/ui/icons";
 import { inputClasses } from "@/lib/formUtils";
 
 // The last two of the three confirmations for deleting the signed-in profile (the first is the Profile page's
-// Delete Profile button): a warning that offers a download of the profile's info, then typing the profile's name.
+// Delete Profile button): a warning that offers a download of the profile's data, then typing the profile's name.
 // On success the provider signs out, so the app goes to the profile picker.
 function DeleteProfileModal({ onClose }) {
     const { profile, deleteProfile } = useProfile();
@@ -46,7 +46,7 @@ function DeleteProfileModal({ onClose }) {
                         className="btn btn-secondary"
                     >
                         <DownloadIcon size={14} />
-                        Download Info
+                        Download Data
                     </a>
                     <div className="flex gap-2 mt-2">
                         <button type="button" onClick={onClose} className="btn btn-secondary flex-1 py-2.5">

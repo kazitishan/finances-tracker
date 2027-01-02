@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { DownloadIcon, GearIcon, KeyIcon, LogOutIcon, UploadIcon, UserIcon } from "@/components/ui/icons";
+import { GearIcon, KeyIcon, LogOutIcon, UserIcon } from "@/components/ui/icons";
 import { useProfile } from "@/components/ProfileProvider";
 import { useToast } from "@/components/ToastProvider";
 
@@ -35,7 +35,6 @@ function SettingsMenu() {
     const [open, setOpen] = useState(false);
     const [theme, setTheme] = useState(() => (typeof window === "undefined" ? "system" : readTheme()));
     const containerRef = useRef(null);
-    const fileInputRef = useRef(null);
     const showToast = useToast();
     const { profile, signOut } = useProfile();
 
@@ -70,42 +69,6 @@ function SettingsMenu() {
         }
     }
 
-    async function handleImportFile(event) {
-        const file = event.target.files?.[0];
-        event.target.value = "";
-        if (!file) return;
-        setOpen(false);
-
-        let data;
-        try {
-            data = JSON.parse(await file.text());
-        } catch {
-            showToast("That file isn't a valid info.json");
-            return;
-        }
-        if (!window.confirm("This replaces all of this profile's info. Download a backup first if you're unsure. Continue?")) {
-            return;
-        }
-
-        try {
-            const res = await fetch("/api/import", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(data),
-            });
-            if (!res.ok) {
-                showToast("That file isn't a valid info.json");
-                return;
-            }
-        } catch {
-            showToast("Couldn't import");
-            return;
-        }
-        showToast("Info imported");
-        // Pages load their data on mount, so reload to show the imported info.
-        setTimeout(() => window.location.reload(), 800);
-    }
-
     return (
         <div className="relative shrink-0" ref={containerRef}>
             <button
@@ -118,14 +81,6 @@ function SettingsMenu() {
             >
                 <GearIcon size={18} />
             </button>
-
-            <input
-                ref={fileInputRef}
-                type="file"
-                accept=".json,application/json"
-                onChange={handleImportFile}
-                className="hidden"
-            />
 
             {open && (
                 <div className="dropdown-panel right-0 w-56" role="menu">
@@ -143,23 +98,6 @@ function SettingsMenu() {
                                 <KeyIcon size={15} />
                                 Password Manager
                             </Link>
-                            <a
-                                href="/api/download"
-                                download="info.json"
-                                role="menuitem"
-                                onClick={() => {
-                                    setOpen(false);
-                                    showToast("Downloading info.json…");
-                                }}
-                                className="dropdown-item"
-                            >
-                                <DownloadIcon size={15} />
-                                Download Info
-                            </a>
-                            <button type="button" role="menuitem" onClick={() => fileInputRef.current?.click()} className="dropdown-item">
-                                <UploadIcon size={15} />
-                                Import Info
-                            </button>
                             <button type="button" role="menuitem" onClick={handleSignOut} className="dropdown-item">
                                 <LogOutIcon size={15} />
                                 Log Out

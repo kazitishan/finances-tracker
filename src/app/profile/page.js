@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import DataCard from "@/components/DataCard";
 import { useProfile } from "@/components/ProfileProvider";
 import { useToast } from "@/components/ToastProvider";
 import DeleteProfileModal from "@/components/modals/DeleteProfileModal";
@@ -99,6 +100,8 @@ export default function ProfilePage() {
           </button>
         </div>
       )}
+
+      {profile && <DataCard />}
 
       {profile && (
         <div className="card mt-6 flex items-center justify-between gap-4 p-5">

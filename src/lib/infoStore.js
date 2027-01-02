@@ -6,6 +6,7 @@ import { emptyTaxInfo, isTaxInfo, normalizeTaxInfo } from "@/lib/taxInfo";
 import { itemName } from "@/lib/itemNames";
 import { builtInLogo, utilityIcon } from "@/lib/logos";
 import { currentProfile, currentProfileDir } from "@/lib/profiles";
+import { revealFile } from "@/lib/revealFile";
 import { deleteUpload, isPendingUpload, isUpload, moveLegacyUpload, saveUpload } from "@/lib/uploads";
 
 // The signed-in profile's info.json, private/profiles/<id>/info.json (see lib/profiles.js). Throws if no one is
@@ -396,6 +397,12 @@ export function importInfo(data) {
 
 export function exportInfo() {
     return JSON.stringify(readInfo(), null, 2) + "\n";
+}
+
+// Opens the computer's file manager at the signed-in profile's info.json, reading it first so that it exists.
+export async function revealInfo() {
+    readInfo();
+    await revealFile(infoPath());
 }
 
 // Saved logins, each with the items (`category` is the URL slug) signed in with it, and the `img` of the

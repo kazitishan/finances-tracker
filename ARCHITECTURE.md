@@ -162,6 +162,7 @@ Consequences:
     │       ├── profiles/current/route.js  PUT sign in, DELETE sign out
     │       ├── download/route.js          GET the profile's info.json as attachment
     │       ├── import/route.js            POST replace the profile's info.json
+    │       ├── reveal-data/route.js       POST show the profile's info.json in the computer's file manager
     │       └── keep-alive/route.js        SSE connection counter / auto-exit
     ├── components/
     │   ├── NavBar.jsx, SettingsMenu.jsx, ToastProvider.jsx, KeepAlive.jsx
@@ -173,12 +174,13 @@ Consequences:
     │   ├── TypeFields.jsx      Inputs and card rows for type-specific fields (insurance, investment accounts)
     │   ├── RecurringInvestmentFields.jsx Editor for an account's recurring investments
     │   ├── CreditScoreCard.jsx           FICO score chart, add form and history (Credit Cards page)
+    │   ├── DataCard.jsx                  View, download and import the profile's data (Profile page)
     │   ├── TaxInfoCard.jsx               Tax info form (Taxes page)
     │   ├── useSaveItem.jsx               Save/delete/close logic shared by all item modals
     │   ├── useUrlFilters.jsx             URL-backed filter state
     │   ├── dropdowns/                    Dropdown (dispatcher), LogoDropdown, TypeDropdown
     │   ├── info/                         Read-only cards for each category + detail rows
-    │   ├── modals/                       Add/Edit forms, Rearrange, EditLogin, ImageUpload, NamePrompt, DeleteProfile
+    │   ├── modals/                       Add/Edit forms, Rearrange, EditLogin, ImageUpload, NamePrompt, DeleteProfile, ViewData
     │   └── ui/                           InfoCard, Modal, PageHeader, FilterMenu, FormActions, AffixInput, icons, ...
     ├── data/platforms.json     Built-in platform names → logo paths
     ├── data/taxes.json         Every tax form the Taxes page knows: names, senders, deadlines, thresholds, reasons
@@ -187,6 +189,7 @@ Consequences:
     │   ├── profiles.js         router.json: the profiles and who's signed in (server-only, uses fs)
     │   ├── infoStore.js        THE data layer for the signed-in profile (server-only, uses fs)
     │   ├── uploads.js          Uploaded image writes/reads/deletes in the profile's uploads/ (server-only, uses fs)
+    │   ├── revealFile.js       Opens Finder / File Explorer / the file manager at a file (server-only)
     │   ├── formUtils.js        Formatting, masking, input sanitizing, date helpers
     │   ├── investmentTypes.js  Each investment account type's fields and wording
     │   ├── recurringInvestments.js  Investment schedule math
@@ -214,14 +217,16 @@ Consequences:
  │  ├ <script> theme (pre-paint)      │                │   thin wrappers: parse request,  │
  │  ├ KeepAlive ── EventSource ───────┼── /keep-alive ─┼─▶ count tabs, exit when 0        │
  │  └ ToastProvider                   │                │                                  │
- │     ├ NavBar / SettingsMenu ───────┼── /download ──▶│                                  │
- │     │                      ────────┼── /import ────▶│        ┌────────────────────┐    │
+ │     ├ NavBar / SettingsMenu        │                │                                  │
+ │     │                              │                │        ┌────────────────────┐    │
  │     └ <page>                       │                │        │ lib/infoStore.js   │    │
  │        useEffect → fetch ──────────┼── /api/<cat> ─▶│───────▶│  readInfo()        │    │
  │        modals → useSaveItem ───────┼── POST/PUT ───▶│        │  writeInfo()       │──▶ profiles/<id>/info.json
  │        LoginFields ────────────────┼── /passwords ─▶│        │  login dedupe      │    │
  │        Budgeting ──────────────────┼── /user-info ─▶│        └─────────┬──────────┘    │
  │        Profile ────────────────────┼── /profile ───▶│                  │               │
+ │        Profile's DataCard ─────────┼── /download, ─▶│                  │               │
+ │                                    │   /import      │                  │               │
  └────────────────────────────────────┘                │                  ▼               │
                                                        │        lib/uploads.js ──────────▶ profiles/<id>/uploads/*
  next/image ◀──── public/ files, /uploads/<file> ──────┤                                  │
@@ -676,6 +681,7 @@ Exports:
 | `currentProfileWithFire()` | `/api/profile`, `POST /api/profiles`, `PUT /api/profiles/current` | The signed-in profile's router.json entry plus `showFire`, its `fire.status`; `null` if no one is signed in |
 | `importInfo(data)` | `POST /api/import` | Validates, then replaces everything (see [§8](#8-api-reference)) |
 | `exportInfo()` | `GET /api/download` | Pretty JSON string of the whole file |
+| `revealInfo()` | `POST /api/reveal-data` | Shows the profile's `info.json` in the computer's file manager, through `revealFile()` in [revealFile.js](src/lib/revealFile.js): `open -R` on macOS, `explorer /select` on Windows (both select the file), `xdg-open` on its folder elsewhere |
 | `listLogins()` | `GET /api/passwords` | Saved logins, each with `img` (from the first item using it that has one) and `usedBy` attached |
 | `updateLogin(id, {username, password})` | `PUT /api/passwords/[id]` | Rewrites the login on every item using it; merges duplicates |
 | `deleteLogin(id)` | `DELETE /api/passwords/[id]` | Clears the login fields on every item using it, removes the saved login |
@@ -722,12 +728,13 @@ All routes live under `src/app/api`. Bodies are JSON. In Next 16, `params` is a 
 | `DELETE /api/profiles/current` | | `200 { ok: true }`, with no one signed in | |
 | `GET /api/download` | | `200` file attachment `info.json`, `Cache-Control: no-store` | |
 | `POST /api/import` | an entire info.json | `200 { ok: true }` | `400 Invalid JSON` / `400 Not an info.json file` |
+| `POST /api/reveal-data` | | `200 { ok: true }` once the file manager has been started; takes nothing from the request | `500` if it couldn't be, or no one is signed in |
 | `GET /api/keep-alive` | | `text/event-stream` that never ends | |
 | `GET /uploads/:file` | | `200` the uploaded image (not under `/api`; see [§7](#srclibuploadsjs)) | `404` |
 
-**With no one signed in**, every route that reads or writes info (`/api/:category…`, `passwords`, `user-info`, `download`, `import`, `/uploads/:file`) throws `No profile is signed in` → **500**. The client never calls them then, since [ProfileGate](#profileproviderjsx) doesn't render pages.
+**With no one signed in**, every route that reads or writes info (`/api/:category…`, `passwords`, `user-info`, `download`, `import`, `reveal-data`, `/uploads/:file`) throws `No profile is signed in` → **500**. The client never calls them then, since [ProfileGate](#profileproviderjsx) doesn't render pages.
 
-Static routes (`passwords`, `user-info`, `profile`, `profiles`, `download`, `import`, `keep-alive`) take precedence over the dynamic `[category]` segment.
+Static routes (`passwords`, `user-info`, `profile`, `profiles`, `download`, `import`, `reveal-data`, `keep-alive`) take precedence over the dynamic `[category]` segment.
 
 `download`, `import` and `keep-alive` export `dynamic = "force-dynamic"`.
 
@@ -911,8 +918,6 @@ Menus close on an outside click or Escape. The active item gets the accent style
 - **Signed in as *name*** (a label, not a link)
 - **Profile** → `/profile`
 - **Password Manager** → `/passwords`
-- **Download Info** → plain `<a href="/api/download" download>` plus a toast
-- **Import Info** → hidden file input. It parses the JSON on the client (an invalid file shows a toast), shows a `confirm()` warning that everything will be replaced, POSTs to `/api/import`, then **reloads the page after 800 ms**, because pages only fetch on mount.
 - **Log Out** → `signOut()` from `useProfile()`, which lands on the profile picker at `/`.
 - **Theme**: System / Light / Dark segmented control.
 
@@ -1189,10 +1194,16 @@ Reached from Settings, not the nav bar. A card with one **Name** field: the sign
 
 Below it, a **FIRE Page** card with an on/off switch (`.switch`) for the signed-in profile's `showFire` (`fire.status` in its `info.json`). It saves right away through `saveProfile({ showFire })`, separately from the name, and toasts "FIRE page turned on" / "turned off" or "Couldn't save"; the nav bar's FIRE link appears or disappears at once, since both read the same context. Turning it off keeps `fire.progress`.
 
+Then a **Your Data** card ([DataCard](src/components/DataCard.jsx)). The UI calls it "data"; the file itself is still `info.json`.
+
+- **View My Data** opens [ViewDataModal](src/components/modals/ViewDataModal.jsx): the file's contents from `/api/download`, unmasked, in a scrolling `<pre>`, with an **Open File Location** button (`POST /api/reveal-data`; "Couldn't open file location" on failure).
+- **Download Data** is a plain `<a href="/api/download" download>` plus a toast.
+- **Import Data** is a hidden file input. It parses the JSON on the client (an invalid file shows a toast), shows a `confirm()` warning that everything will be replaced, POSTs to `/api/import`, then **reloads the page after 800 ms**, because pages only fetch on mount.
+
 Last, a **Delete Profile** card. Deleting takes three confirmations:
 
 1. The card's **Delete Profile** button opens [DeleteProfileModal](src/components/modals/DeleteProfileModal.jsx).
-2. A warning that all the data will be lost, with a **Download Info** button (the same `/api/download` link as Settings → Download Info), and Cancel / **Continue**.
+2. A warning that all the data will be lost, with a **Download Data** button (the same `/api/download` link as the Your Data card's), and Cancel / **Continue**.
 3. A field to type the profile's name. **Delete Profile** stays disabled until the trimmed text equals the name exactly (case-sensitive), and the server checks it again.
 
 On success it toasts "Profile deleted" and `deleteProfile` signs out, so the app goes to the profile picker at `/`.
@@ -1334,7 +1345,7 @@ Placeholders are generated from the type: "Select a bank", "Search loan provider
 | Component | Notes |
 |---|---|
 | `InfoCard` | Logo tile, title, subtitle (or "—"; left out when it's the same as the title), chips (strings, or `{label, tone:"danger"}`), optional key `stat` `{label, value, caption, lines}` shown in the header and again in the expanded body, where optional `lines` (`[{label, value}]`, the figures that add up to it) sit above it with a total line between, **Open** link (`target=_blank`, `noopener`; `linkHref()` adds `https://` when it was typed without one), Edit pencil (with `action`, only while expanded), chevron. Clicking the header toggles it. The collapsed body is `inert`. If no detail rows render, CSS shows "No other details". `nested` makes it a compact borderless row for inside another card (used by loan groups), with an icon-only Open link. `muted` greys the card out (`data-muted`), and `action` is an extra button before Edit; both are used by subscriptions, for pausing |
-| `Modal` | Backdrop + panel; X, backdrop click and **Escape** close it. Without `onClose` there's no X and neither backdrop nor Escape closes it (used by `NamePromptModal`). A module-level **stack** makes Escape close only the innermost modal. Locks body scroll while open |
+| `Modal` | Backdrop + panel; X, backdrop click and **Escape** close it. Without `onClose` there's no X and neither backdrop nor Escape closes it (used by `NamePromptModal`). A module-level **stack** makes Escape close only the innermost modal. Locks body scroll while open. `wide` makes the panel `max-w-3xl` instead of `max-w-md` |
 | `PauseButton` | The Pause icon (with a tooltip), or a green **Resume** button when `paused`. Used by subscription cards and income stream rows |
 | `PageHeader` | Title, non-empty stats, optional `description`, optional `actions` (extra buttons placed before the rest, e.g. Loans' New Group), Rearrange + Add buttons (each only when its handler is passed), search + filter row (only when `searchable`, which defaults to count > 0; Subscriptions passes it because its count leaves out paused ones; `searchPlaceholder` defaults to "Search *title*..."), then "N total" below that row: `shownCount`, how many items match the search and filters (`count` stays the full number, so the search row doesn't vanish when nothing matches), with the same `3` spacing above it, below it and between cards |
 | `FormActions` | Form footer: Delete (when `isEditing` and `onDelete` is passed) + primary "Add" / "Save Changes"; optional `disabled` and a `hint` under them |
@@ -1346,7 +1357,7 @@ Placeholders are generated from the type: "Select a bank", "Search loan provider
 | `DetailSection` / `NotesSection` | Titled block; notes keep line breaks |
 | `OtherExpensesTable` | The table on the Other Expenses page, the only category not shown as `InfoCard`s. Lives in `components/info/` |
 | `ImageUploadButton` | Square tile showing the current logo, with a hover tooltip |
-| `icons.jsx` | Inline SVG icons (Lucide-style paths): ChevronDown, Pencil, ArrowUpRight, Plus, X, ArrowUpDown, ArrowUp, ArrowDown, Key, Check, Gear, Download, Search, Filter, Upload, Image, Trash, Eye, EyeOff, User (Settings' Profile item), LogOut, Gauge (the FICO Score card), FileText (Home's Tax Day reminder), Minus (the Taxes page's unknown conditions), ArrowLeft and ChevronRight (Budgeting's chart). Every dropdown trigger uses ChevronDown |
+| `icons.jsx` | Inline SVG icons (Lucide-style paths): ChevronDown, Pencil, ArrowUpRight, Plus, X, ArrowUpDown, ArrowUp, ArrowDown, Key, Check, Gear, Download, Search, Filter, Upload, Image, Trash, Eye, EyeOff, User (Settings' Profile item), LogOut, Gauge (the FICO Score card), FileText (Home's Tax Day reminder), Minus (the Taxes page's unknown conditions), ArrowLeft and ChevronRight (Budgeting's chart), FolderOpen (Open File Location). Every dropdown trigger uses ChevronDown |
 
 ### Other modals: [src/components/modals/](src/components/modals/)
 
@@ -1357,6 +1368,7 @@ Placeholders are generated from the type: "Select a bank", "Search loan provider
 | `RearrangeModal` | See [§13](#13-anatomy-of-a-category-page) |
 | `EditLoginModal` | Password Manager edit/delete; "Changes also apply to …" |
 | `ImageUploadDialog` | Rendered with `createPortal` into `document.body` so it sits above the form that opened it |
+| `ViewDataModal` | The contents of `info.json` and Open File Location, from the Profile page. Mounted only while open, so it fetches the latest data each time |
 | `DeleteProfileModal` | Steps 2 and 3 of deleting a profile (see [Profile](#profile-profile)): a `step` of `"warning"` then `"name"`. It can be closed (Cancel, X, Escape, backdrop) at either step, except while the delete request is running |
 | `NamePromptModal` | The "Welcome!" popup, rendered by `ProfileProvider` while the signed-in profile has no name (a profile migrated from an unnamed info.json; new profiles always get a name from the picker). It passes no `onClose`, so it can't be dismissed; **Continue** stays disabled until the name isn't blank, and on success the provider's new profile unmounts it |
 
@@ -1394,7 +1406,7 @@ The data model is "it's my own machine." Be aware of what that means:
 - **Profiles aren't a security boundary.** There are no passwords: anyone at the machine can sign in to any profile, and every profile's files sit side by side in `private/profiles/`.
 - **Only this computer can connect.** `npm run dev` and `npm start` pass `-H localhost`, so the server listens on the loopback interface only. Without the flag Next.js listens on every interface (`0.0.0.0`) and other devices on the network could open the app. Keep the flag, and don't start the server with a bare `npx next dev`.
 - **No authentication on the API.** Anything that can reach the server's port can read all data (`GET /api/download`), overwrite it (`POST /api/import`), or stop the server.
-- **Download Info exports everything**, including passwords, as a plain file.
+- **Download Data exports everything**, including passwords, as a plain file, and **View My Data** shows it all unmasked on screen.
 - **Masking is cosmetic.** Values are masked in the UI, but the full values are in the API responses and in browser memory.
 - `private/router.json` and `private/profiles/` are **git-ignored** (and so are the legacy `private/info.json` and `private/uploads/`, in case someone pulls this version before the app has migrated them). Keep it that way, and never commit a real `info.json`.
 - Uploads are restricted: PNG/JPEG only, verified by magic bytes, ≤ 5 MB, and written only to the signed-in profile's `uploads/` with server-generated filenames. `/uploads/:file` only serves bare `[a-z0-9-]+.(png|jpg)` names from that folder, so there's no path traversal from user input. Profile ids from requests are only used after they're found in `router.json`, whose ids must be `[A-Za-z0-9_-]+`.
@@ -1499,7 +1511,7 @@ Add it to `optionsByType` for platform lists, to `typesByType` for simple type l
 
 ## 21. Conventions
 
-- **Client components by default.** Pages are `"use client"` and fetch from `/api` in `useEffect`. Server-only code (anything that imports `fs`) stays in `src/lib/profiles.js`, `src/lib/infoStore.js` and `src/lib/uploads.js`, and is imported only by route handlers.
+- **Client components by default.** Pages are `"use client"` and fetch from `/api` in `useEffect`. Server-only code (anything that imports `fs`) stays in `src/lib/profiles.js`, `src/lib/infoStore.js`, `src/lib/uploads.js` and `src/lib/revealFile.js`, and is imported only by route handlers.
 - **`src/lib`** holds the store plus pure helpers usable anywhere. **`src/util`** holds small client fetch wrappers and lookups.
 - **Platforms are referenced by name; items are referenced by id.** Show an item's name with `itemName(category, item)`, never a hand-written `name || "Unnamed …"`, so it's called the same on every screen.
 - **Store strings from forms**; convert with `Number()` where needed.

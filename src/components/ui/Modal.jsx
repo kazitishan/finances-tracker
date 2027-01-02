@@ -5,10 +5,10 @@ import { XIcon } from "@/components/ui/icons";
 
 // Open modals, innermost last. Escape closes only the innermost, so closing a dialog opened
 // from a form doesn't close the form too. Without `onClose` the modal can't be dismissed: no X,
-// and the backdrop and Escape do nothing.
+// and the backdrop and Escape do nothing. `wide` gives it more room, for content that isn't a form.
 const openModals = [];
 
-function Modal({ title, onClose, children }) {
+function Modal({ title, onClose, wide = false, children }) {
     const onCloseRef = useRef(onClose);
 
     useEffect(() => {
@@ -34,7 +34,7 @@ function Modal({ title, onClose, children }) {
     return (
         <div className="modal-backdrop" onClick={onClose}>
             <div
-                className="modal-panel"
+                className={`modal-panel ${wide ? "max-w-3xl" : ""}`}
                 role="dialog"
                 aria-modal="true"
                 aria-label={title}
