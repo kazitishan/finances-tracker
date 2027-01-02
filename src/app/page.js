@@ -7,7 +7,7 @@ import { useUrlFilters } from "@/components/useUrlFilters";
 import PageHeader from "@/components/ui/PageHeader";
 import EmptyState from "@/components/ui/EmptyState";
 import { NoMatches } from "@/components/ui/SearchInput";
-import { daysUntil, formatCurrency, formatDaysUntil, matchesSearch, nextBusinessDaysAfter, nextInterestDate, nextOccurrence } from "@/lib/formUtils";
+import { daysUntil, formatCurrency, formatDaysUntil, matchesSearch, nextBillingDate, nextBusinessDaysAfter, nextInterestDate, nextOccurrence } from "@/lib/formUtils";
 import { isEstimated, nextPayday, split401k } from "@/lib/incomeStreams";
 import { investmentTypeInfo } from "@/lib/investmentTypes";
 import { allRecurringInvestments, investmentName, nextInvestmentDate } from "@/lib/recurringInvestments";
@@ -83,9 +83,7 @@ function buildPayments(cards, subscriptions, bankAccounts, loans, loanGroups, po
       name: itemName("subscriptions", subscription),
       image: subscription.img,
       amount: subscription.cost ? formatCurrency(subscription.cost) : null,
-      date: subscription.billingCycle === "year"
-        ? nextOccurrence(subscription.billingDay, subscription.billingMonth)
-        : nextOccurrence(subscription.billingDay),
+      date: nextBillingDate(subscription),
     }));
 
   const interestPayments = bankAccounts.map((account) => ({
@@ -118,9 +116,7 @@ function buildPayments(cards, subscriptions, bankAccounts, loans, loanGroups, po
     name: itemName("insurance", policy),
     image: policy.img,
     amount: policy.premium ? formatCurrency(policy.premium) : null,
-    date: policy.billingCycle === "year"
-      ? nextOccurrence(policy.billingDay, policy.billingMonth)
-      : nextOccurrence(policy.billingDay),
+    date: nextBillingDate(policy),
   }));
 
   const utilityPayments = utilities.map((utility) => ({
@@ -131,9 +127,7 @@ function buildPayments(cards, subscriptions, bankAccounts, loans, loanGroups, po
     name: itemName("utilities", utility),
     image: utility.img,
     amount: utility.cost ? formatCurrency(utility.cost) : null,
-    date: utility.billingCycle === "year"
-      ? nextOccurrence(utility.billingDay, utility.billingMonth)
-      : nextOccurrence(utility.billingDay),
+    date: nextBillingDate(utility),
   }));
 
   const investmentPayments = allRecurringInvestments(investmentAccounts).map(({ investment, account }) => ({

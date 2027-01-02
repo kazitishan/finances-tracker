@@ -125,6 +125,7 @@ function AddUtilityModal({ isOpen, onClose, itemId, initialData, onSaved, onDele
                                 </option>
                             ))}
                         </select>
+                        {!form.billingMonth && <span className="field-hint">Until you pick one, this isn&apos;t on Home or in your budget.</span>}
                     </label>
                 )}
 

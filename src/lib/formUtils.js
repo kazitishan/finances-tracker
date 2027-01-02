@@ -164,6 +164,13 @@ export function nextOccurrence(day, month) {
     return thisMonth >= today ? thisMonth : new Date(today.getFullYear(), today.getMonth() + 1, dayNumber);
 }
 
+// Next date a subscription, utility or insurance policy is billed. Null for a yearly one with no month picked, since
+// there's no telling when that is.
+export function nextBillingDate(item) {
+    if (item.billingCycle !== "year") return nextOccurrence(item.billingDay);
+    return item.billingMonth ? nextOccurrence(item.billingDay, item.billingMonth) : null;
+}
+
 // `date` moved forward `count` business days (Monday-Friday), so the result is always a weekday. Holidays aren't accounted for.
 export function addBusinessDays(date, count) {
     const result = new Date(date);

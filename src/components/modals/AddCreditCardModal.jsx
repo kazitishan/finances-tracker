@@ -267,6 +267,7 @@ function AddCreditCardModal({ isOpen, onClose, itemId, initialData, onSaved, onD
                                         </option>
                                     ))}
                                 </select>
+                                {!form.renewalMonth && <span className="field-hint">Until you pick one, this isn&apos;t on Home or in your budget.</span>}
                             </label>
 
                             <label className="flex flex-col gap-1 flex-1">

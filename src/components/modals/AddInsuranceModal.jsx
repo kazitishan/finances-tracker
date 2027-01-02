@@ -198,6 +198,7 @@ function AddInsuranceModal({ isOpen, onClose, itemId, initialData, onSaved, onDe
                                 </option>
                             ))}
                         </select>
+                        {!form.billingMonth && <span className="field-hint">Until you pick one, this isn&apos;t on Home or in your budget.</span>}
                     </label>
                 )}
 

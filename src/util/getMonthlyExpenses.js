@@ -17,16 +17,21 @@ async function getItems(category) {
 
 // What each subscription, loan (or loan group), insurance policy, utility, recurring investment and card annual fee costs in the
 // month of `date` (this month by default), as { id, name, amount } lists. Items that cost nothing that month, or
-// have no cost entered, are left out, and so are paused subscriptions.
+// have no cost entered, are left out, and so are paused subscriptions. `missingMonth` lists the yearly ones that are
+// never counted because they have no month picked, as { id, name, href }.
 export async function getMonthlyExpenses(date = new Date()) {
     const [subscriptions, loans, loanGroups, insurance, utilities, investmentAccounts, creditCards] = await Promise.all(
         ["subscriptions", "loans", "loan-groups", "insurance", "utilities", "investment-accounts", "credit-cards"].map(getItems)
     );
     const withCost = (items) => items.filter((item) => item.amount > 0);
+    const activeSubscriptions = subscriptions.filter((subscription) => !subscription.paused);
+    const missingMonth = (category, href, items, costField, monthField) => items
+        .filter((item) => (monthField === "renewalMonth" || item.billingCycle === "year") && !item[monthField] && Number(item[costField]) > 0)
+        .map((item) => ({ id: item.id, name: itemName(category, item), href }));
     const month = String(date.getMonth() + 1).padStart(2, "0");
 
     return {
-        subscriptions: withCost(subscriptions.filter((subscription) => !subscription.paused).map((subscription) => ({
+        subscriptions: withCost(activeSubscriptions.map((subscription) => ({
             id: subscription.id,
             name: itemName("subscriptions", subscription),
             amount: billedCost(subscription, subscription.cost, month),
@@ -57,5 +62,11 @@ export async function getMonthlyExpenses(date = new Date()) {
             name: itemName("credit-cards", card),
             amount: card.renewalMonth === month ? Number(card.annualFee) || 0 : 0,
         }))),
+        missingMonth: [
+            ...missingMonth("subscriptions", "/expenses/subscriptions", activeSubscriptions, "cost", "billingMonth"),
+            ...missingMonth("insurance", "/expenses/insurance", insurance, "premium", "billingMonth"),
+            ...missingMonth("utilities", "/expenses/utilities", utilities, "cost", "billingMonth"),
+            ...missingMonth("credit-cards", "/expenses/credit-cards", creditCards, "annualFee", "renewalMonth"),
+        ],
     };
 }

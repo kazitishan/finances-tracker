@@ -50,7 +50,7 @@ From that it derives an **upcoming payments** timeline (Home), per-category **to
 
 | Piece | Version / detail |
 |---|---|
-| Framework | **Next.js 16.3.3**, App Router (`src/app`). Note [AGENTS.md](AGENTS.md): this Next version has breaking changes from older ones; check `node_modules/next/dist/docs/` before using framework APIs. |
+| Framework | **Next.js 16.5.3**, App Router (`src/app`). Note [AGENTS.md](AGENTS.md): this Next version has breaking changes from older ones; check `node_modules/next/dist/docs/` before using framework APIs. |
 | UI | **React 19.2.8**. Every page and almost every component is a client component (`"use client"`). |
 | Styling | **Tailwind CSS v4** via `@tailwindcss/postcss`. Configured in CSS (`@import "tailwindcss"` plus `@theme inline` in [globals.css](src/app/globals.css)); there is no `tailwind.config.js`. |
 | Language | Plain **JavaScript** (`.js` / `.jsx`). No TypeScript. |
@@ -164,6 +164,7 @@ Consequences:
     │       ├── import/route.js            POST replace the profile's info.json
     │       ├── reveal-data/route.js       POST show the profile's info.json in the computer's file manager
     │       └── keep-alive/route.js        SSE connection counter / auto-exit
+    ├── proxy.js                Refuses /api requests made by other websites
     ├── components/
     │   ├── NavBar.jsx, SettingsMenu.jsx, ToastProvider.jsx, KeepAlive.jsx
     │   ├── ProfileProvider.jsx           Loads the signed-in profile; ProfileGate shows pages or the picker
@@ -1027,7 +1028,7 @@ Everything coming up, soonest first. It fetches every category with dates, plus 
 | Credit card | Credit card payment | next `dueDate` day | — |
 | Credit card with a `dueDate` and `statementClosingDays` | Statement closing | `nextBusinessDaysAfter(dueDate, statementClosingDays)`, always a weekday | — |
 | Credit card with an `annualFee` above 0 and a `renewalMonth` | Annual fee | next `renewalMonth`/`renewalDay` | `annualFee` |
-| Subscription that isn't `paused` | Subscription payment | monthly: next `billingDay`; yearly: next `billingMonth`/`billingDay` | `cost` |
+| Subscription that isn't `paused` | Subscription payment | `nextBillingDate()`: monthly: next `billingDay`; yearly: next `billingMonth`/`billingDay`, or none (so it isn't listed) until a month is picked | `cost` |
 | Bank account | Interest payment | next first or last day of the month (`interestPaymentDate`) | — |
 | Loan group (with at least one loan) | Loan payment, named after the group, with its first loan's picture | next group `paymentDay` | group `monthlyPayment` |
 | Loan in no group | Loan payment | next `paymentDay` | `monthlyPayment`, or just the user's part of a mortgage |
@@ -1308,6 +1309,8 @@ Paydays are **not** moved for weekends or holidays: a stream set to the 15th pay
 
 Items costing 0 this month are left out.
 
+A yearly subscription (not paused), insurance policy or utility with a cost but no `billingMonth`, or a card with an annual fee but no `renewalMonth`, can't be placed in any month, so it's never counted. `getMonthlyExpenses()` returns those as `missingMonth` (`[{ id, name, href }]`), and Budgeting lists them under the chart as "Not counted", linking to their pages. Their forms show a hint under the empty month field too.
+
 ---
 
 ## 16. Component catalog
@@ -1405,7 +1408,8 @@ The data model is "it's my own machine." Be aware of what that means:
 - **Everything is plaintext** in each `private/profiles/<id>/info.json`, including passwords, full card numbers, CVCs, PINs, account and routing numbers. There's no encryption at rest.
 - **Profiles aren't a security boundary.** There are no passwords: anyone at the machine can sign in to any profile, and every profile's files sit side by side in `private/profiles/`.
 - **Only this computer can connect.** `npm run dev` and `npm start` pass `-H localhost`, so the server listens on the loopback interface only. Without the flag Next.js listens on every interface (`0.0.0.0`) and other devices on the network could open the app. Keep the flag, and don't start the server with a bare `npx next dev`.
-- **No authentication on the API.** Anything that can reach the server's port can read all data (`GET /api/download`), overwrite it (`POST /api/import`), or stop the server.
+- **Other websites can't use the API.** [proxy.js](src/proxy.js) runs before every `/api` route and answers **403** unless the `Host` is `localhost`, `127.0.0.1` or `[::1]` (so a domain pointed at this computer doesn't work), `Sec-Fetch-Site` is `same-origin`, `none` (a typed address) or missing, and any `Origin` matches the host. Other ports on localhost count as other sites. Opening the app under any other hostname needs it added to `LOCAL_HOSTNAMES`. `/uploads` isn't covered.
+- **No authentication on the API.** Any program on this computer that can reach the server's port can read all data (`GET /api/download`), overwrite it (`POST /api/import`), or stop the server.
 - **Download Data exports everything**, including passwords, as a plain file, and **View My Data** shows it all unmasked on screen.
 - **Masking is cosmetic.** Values are masked in the UI, but the full values are in the API responses and in browser memory.
 - `private/router.json` and `private/profiles/` are **git-ignored** (and so are the legacy `private/info.json` and `private/uploads/`, in case someone pulls this version before the app has migrated them). Keep it that way, and never commit a real `info.json`.

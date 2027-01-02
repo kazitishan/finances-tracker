@@ -657,6 +657,19 @@ export default function BudgetingPage() {
 
           {legendBelowChart && legend}
         </div>
+
+        {expenses.missingMonth.length > 0 && (
+          <p className="mt-5 border-t border-[var(--border)] pt-4 text-sm text-muted">
+            Not counted, because they&apos;re billed yearly with no month picked:{" "}
+            {expenses.missingMonth.map((item, index) => (
+              <span key={item.id}>
+                {index > 0 && ", "}
+                <Link href={item.href} className="text-link">{item.name}</Link>
+              </span>
+            ))}
+            . Edit them to add one.
+          </p>
+        )}
       </section>
 
       <div className="mb-6 flex flex-col gap-6">
