@@ -93,7 +93,7 @@ function InvestmentAccounts() {
         shownCount={filteredAccounts.length}
         search={search}
         onSearchChange={setSearch}
-        searchPlaceholder="Search investment accounts..."
+        searchPlaceholder="Search investment accounts…"
         filters={filters}
         stats={[
           { label: "Invested This Month", value: monthlyTotal > 0 ? formatCurrency(monthlyTotal) : null },

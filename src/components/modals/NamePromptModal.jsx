@@ -40,7 +40,7 @@ function NamePromptModal({ onSave }) {
                         placeholder="Your name"
                     />
                 </label>
-                <button type="submit" className="btn btn-primary" disabled={saving || !name.trim()}>
+                <button type="submit" className="btn btn-primary mt-2 py-2.5" disabled={saving || !name.trim()}>
                     Continue
                 </button>
             </form>

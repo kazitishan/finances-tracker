@@ -43,7 +43,7 @@ function MortgageContributionFields({ loan, onChange }) {
                             <input
                                 type="text"
                                 className={inputClasses}
-                                placeholder="Partner, rent, ..."
+                                placeholder="Partner, rent, …"
                                 value={contribution.name}
                                 onChange={(e) => update(index, "name", e.target.value)}
                             />

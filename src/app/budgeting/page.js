@@ -218,23 +218,25 @@ function IncomeStreamRow({ stream, bankAccounts, onTogglePaused, onEdit }) {
     <li className={`rounded-lg border border-[var(--border-strong)] text-sm ${paused ? "border-dashed text-muted" : ""}`}>
       <div className="flex cursor-pointer items-center gap-3 px-3 py-2" onClick={() => setExpanded((prev) => !prev)}>
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          <span className="truncate">{stream.name}</span>
+          <span className="truncate font-medium">{stream.name}</span>
           {paused && <span className="chip shrink-0">Paused</span>}
         </div>
         <span className="tabular-nums">{formatCurrency(takeHomeInMonth(stream))}</span>
-        {expanded && <PauseButton name={stream.name} paused={paused} onToggle={() => onTogglePaused(stream)} />}
         {expanded && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onEdit(stream);
-            }}
-            className="icon-btn"
-            aria-label={`Edit ${stream.name}`}
-          >
-            <PencilIcon size={14} />
-          </button>
+          <div className="card-actions">
+            <PauseButton name={stream.name} paused={paused} onToggle={() => onTogglePaused(stream)} />
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onEdit(stream);
+              }}
+              className="icon-btn shrink-0"
+              aria-label={`Edit ${stream.name}`}
+            >
+              <PencilIcon size={15} />
+            </button>
+          </div>
         )}
         <button
           type="button"
@@ -254,7 +256,7 @@ function IncomeStreamRow({ stream, bankAccounts, onTogglePaused, onEdit }) {
 
       <div className="expand" data-open={expanded}>
         <div inert={!expanded}>
-          <div className="mx-3 mb-2 border-t border-[var(--border)] pt-2">
+          <div className="mx-3 mb-3 border-t border-[var(--border)] pt-2">
             <DetailRow label="Type" value={typeLabel(stream.type, stream.otherType)} />
             <DetailRow label="Frequency" value={frequency} />
             <DetailRow
@@ -622,7 +624,7 @@ export default function BudgetingPage() {
           <div className="mb-5 flex items-center gap-3">
             <button type="button" onClick={() => openChartCategory(null)} className="btn btn-secondary px-2.5 py-1.5">
               <ArrowLeftIcon size={14} />
-              All spending
+              All Spending
             </button>
             <div className="flex min-w-0 flex-1 items-center gap-2 font-medium">
               <Swatch color={opened.color} />
@@ -694,7 +696,7 @@ export default function BudgetingPage() {
       {accountCategories.length > 0 && (
         <section className="card p-5">
           <h2 className="font-semibold">From Your Accounts</h2>
-          <div className="mt-4 grid grid-cols-2 gap-5">
+          <div className="mt-3 grid grid-cols-2 gap-6">
             {accountCategories.map((category) => (
               <div key={category.key} className="min-w-0">
                 <div className="flex items-center gap-2 text-sm font-medium">

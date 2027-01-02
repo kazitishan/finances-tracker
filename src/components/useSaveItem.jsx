@@ -19,10 +19,10 @@ function LoginChangePrompt({ sharedWith, disabled, onChoose, onCancel }) {
             </div>
             <div className="flex flex-col gap-2">
                 <button type="button" disabled={disabled} onClick={() => onChoose("update-all")} className="btn btn-primary">
-                    Update password everywhere
+                    Update Password Everywhere
                 </button>
                 <button type="button" disabled={disabled} onClick={() => onChoose("new")} className="btn btn-secondary">
-                    Save as a new login
+                    Save as a New Login
                 </button>
                 <button type="button" disabled={disabled} onClick={onCancel} className="btn text-muted">
                     Cancel

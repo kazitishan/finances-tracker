@@ -65,7 +65,7 @@ function placeholders(type, label = type.replaceAll("-", " ")) {
     const plural = label.endsWith("y") ? `${label.slice(0, -1)}ies` : `${label}s`;
     return {
         placeholder: `Select ${article} ${label}`,
-        searchPlaceholder: `Search ${plural}...`,
+        searchPlaceholder: `Search ${plural}…`,
         namePlaceholder: `Enter ${label} name`,
         emptyText: `No ${plural} found`,
     };

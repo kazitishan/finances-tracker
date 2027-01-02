@@ -280,7 +280,7 @@ function AddCreditCardModal({ isOpen, onClose, itemId, initialData, onSaved, onD
                                     <option value="">--</option>
                                     {dueDates.map((dueDate) => (
                                         <option key={dueDate.value} value={dueDate.value}>
-                                            {dueDate.label}
+                                            {dueDate.label.replace(" of every month", "")}
                                         </option>
                                     ))}
                                 </select>
@@ -290,30 +290,28 @@ function AddCreditCardModal({ isOpen, onClose, itemId, initialData, onSaved, onD
                 </div>
 
                 <div className="form-section">
-                    <span className="field-label">Rewards & Benefits</span>
-
                     <label className="flex flex-col gap-1">
+                        <span className="field-label">Rewards & Benefits</span>
                         <textarea
                             rows={4}
                             className={inputClasses}
                             value={form.rewards}
                             onChange={(e) => updateField("rewards", e.target.value)}
                         />
-                        <span className="field-hint">Each line is a bullet point</span>
+                        <span className="field-hint">Each line is a bullet point.</span>
                     </label>
                 </div>
 
                 <div className="form-section">
-                    <span className="field-label">How will you use this card?</span>
-
                     <label className="flex flex-col gap-1">
+                        <span className="field-label">How will you use this card?</span>
                         <textarea
                             rows={4}
                             className={inputClasses}
                             value={form.usage}
                             onChange={(e) => updateField("usage", e.target.value)}
                         />
-                        <span className="field-hint">Each line becomes a chip</span>
+                        <span className="field-hint">Each line becomes a chip.</span>
                     </label>
                 </div>
 

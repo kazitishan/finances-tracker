@@ -23,7 +23,7 @@ function LoginValue({ label, value }) {
                 <button
                     type="button"
                     onClick={() => setRevealed((prev) => !prev)}
-                    className="icon-btn shrink-0"
+                    className="icon-btn -my-1 shrink-0"
                     aria-label={revealed ? `Hide ${label}` : `Show ${label}`}
                 >
                     {revealed ? <EyeIcon /> : <EyeOffIcon />}
@@ -37,7 +37,7 @@ function LoginDetailRow({ username, password }) {
     if (!username && !password) return null;
 
     return (
-        <div className="flex gap-4">
+        <div className="login-row">
             {username && <LoginValue label="Username" value={username} />}
             {password && <LoginValue label="Password" value={password} />}
         </div>

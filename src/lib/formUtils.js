@@ -203,9 +203,9 @@ export function daysUntil(date) {
 }
 
 export function formatDaysUntil(days) {
-    if (days === 0) return "today";
-    if (days === 1) return "tomorrow";
-    return `in ${days} days`;
+    if (days === 0) return "Today";
+    if (days === 1) return "Tomorrow";
+    return `In ${days} days`;
 }
 
 export const interestPaymentOptions = [

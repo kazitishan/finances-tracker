@@ -32,7 +32,7 @@ function RevealableDetailRow({ label, value, mask }) {
                 <button
                     type="button"
                     onClick={() => setRevealed((prev) => !prev)}
-                    className="icon-btn"
+                    className="icon-btn -my-1 -mr-1.5"
                     aria-label={revealed ? `Hide ${label}` : `Show ${label}`}
                 >
                     {revealed ? <EyeIcon /> : <EyeOffIcon />}

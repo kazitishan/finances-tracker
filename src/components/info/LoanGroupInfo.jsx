@@ -115,7 +115,7 @@ function LoanGroupInfo({ group, loans, shownLoans, bankAccounts = [], onEdit, on
             </div>
 
             {facts.length > 0 && (
-                <dl className="mx-4 mb-4 flex justify-between gap-4 rounded-xl bg-[var(--surface-hover)] px-4 py-3">
+                <dl className="mx-4 mb-4 flex justify-between gap-4 rounded-xl bg-[var(--surface-hover)] px-3 py-2.5">
                     {facts.map((fact) => (
                         <Fact key={fact.label} {...fact} />
                     ))}

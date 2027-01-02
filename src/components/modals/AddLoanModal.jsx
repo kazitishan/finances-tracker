@@ -125,7 +125,7 @@ function AddLoanModal({ isOpen, onClose, itemId, initialData, group, onSaved, on
                             value={form.repaymentStart}
                             onChange={(e) => updateField("repaymentStart", e.target.value)}
                         />
-                        <span className="text-xs text-[var(--muted)]">No interest builds up before this date.</span>
+                        <span className="field-hint">No interest builds up before this date.</span>
                     </label>
                 )}
 

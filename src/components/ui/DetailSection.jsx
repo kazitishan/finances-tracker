@@ -1,6 +1,6 @@
 function DetailSection({ title, children }) {
     return (
-        <div className="mt-4 first:mt-0">
+        <div className="detail-section">
             <div className="field-label mb-1.5">{title}</div>
             {children}
         </div>

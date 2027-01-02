@@ -145,7 +145,7 @@ function CreditCards() {
     <div>
       {/* FICO score history comes first; the credit cards and their header sit under it */}
       {userInfo && (
-        <div className="mb-8">
+        <div className="mb-6">
           <CreditScoreCard
             scores={scores}
             reminder={userInfo["credit-score-reminder"] ?? ""}

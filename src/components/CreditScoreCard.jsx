@@ -272,7 +272,7 @@ function AddScoreForm({ scores, onSave }) {
             {outOfRange && <span className="field-error">FICO scores go from {MIN_SCORE} to {MAX_SCORE}</span>}
             {!outOfRange && replacing && (
                 <span className="field-hint">
-                    {scoreMonthLabel({ month, year })} already has a score; this replaces it
+                    {scoreMonthLabel({ month, year })} already has a score; this replaces it.
                 </span>
             )}
         </form>
@@ -335,7 +335,7 @@ function EditScoreRow({ entry, scores, onSave, onCancel }) {
             </form>
             {outOfRange && <div className="field-error mt-1">FICO scores go from {MIN_SCORE} to {MAX_SCORE}</div>}
             {!outOfRange && replaced && (
-                <div className="field-hint mt-1">This replaces the {scoreMonthLabel(replaced)} score ({replaced.score})</div>
+                <div className="field-hint mt-1">This replaces the {scoreMonthLabel(replaced)} score ({replaced.score}).</div>
             )}
         </li>
     );
@@ -491,7 +491,7 @@ function CreditScoreCard({ scores, reminder, onSave, onEdit, onRemove, onReminde
                 )}
                 {latest && (
                     <div className="key-stat">
-                        <div className="key-stat-value text-xl">{latest.score}</div>
+                        <div className="key-stat-value text-lg">{latest.score}</div>
                         {change && (
                             <div className={`text-xs tabular-nums ${TONE_CLASSES[change.tone] ?? "text-muted"}`}>
                                 {change.text}
@@ -517,7 +517,7 @@ function CreditScoreCard({ scores, reminder, onSave, onEdit, onRemove, onReminde
 
             <div className="expand" data-open={expanded}>
                 <div inert={!expanded}>
-                    <div className="mx-4 mb-4 border-t border-[var(--border)] pt-4">
+                    <div className="mx-4 mb-4 border-t border-[var(--border)] pt-3">
                         {scores.length > 0 ? (
                             <ScoreChart scores={scores} />
                         ) : (
@@ -526,7 +526,7 @@ function CreditScoreCard({ scores, reminder, onSave, onEdit, onRemove, onReminde
                             </p>
                         )}
 
-                        <div className="mt-5 border-t border-[var(--border)] pt-4">
+                        <div className="mt-4 border-t border-[var(--border)] pt-4">
                             <AddScoreForm scores={scores} onSave={onSave} />
                         </div>
 

@@ -8,7 +8,7 @@ function EmptyState({ noun, onAdd, children }) {
             {onAdd && (
                 <button type="button" onClick={onAdd} className="btn btn-secondary">
                     <PlusIcon size={14} />
-                    Add your first
+                    Add Your First
                 </button>
             )}
         </div>

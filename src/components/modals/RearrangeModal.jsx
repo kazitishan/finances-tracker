@@ -264,7 +264,7 @@ function RearrangeModal({ isOpen, onClose, items, getLabel, onReorder, onDelete 
                 renderBelow={renderChildren}
             />
 
-            <button type="button" onClick={handleDone} className="btn btn-primary mt-5 w-full py-2.5">
+            <button type="button" onClick={handleDone} className="btn btn-primary mt-6 w-full py-2.5">
                 Done
             </button>
         </Modal>

@@ -762,8 +762,8 @@ A saved login is identified by the **triple (platform, username, password)**. "P
 1. It finds `sharing`: other items, in any category, that use the **old** login.
 2. If any exist and the request had no `?login=` mode, **nothing is written**. The API returns `409 { sharedWith: [item names] }`.
 3. [useSaveItem](src/components/useSaveItem.jsx) catches the 409 and renders `LoginChangePrompt` in place of the Save button: "*X and Y also use this login. Change the password for them too?*"
-   - **Update password everywhere** → re-sends with `?login=update-all`. Every sharing item's `loginPassword` is updated, and the saved login gets the new password in place.
-   - **Save as a new login** → `?login=new`. Only this item changes; the new triple is saved as an additional login and the old one stays.
+   - **Update Password Everywhere** → re-sends with `?login=update-all`. Every sharing item's `loginPassword` is updated, and the saved login gets the new password in place.
+   - **Save as a New Login** → `?login=new`. Only this item changes; the new triple is saved as an additional login and the old one stays.
    - **Cancel** → hides the prompt.
 4. With no sharing items, the old saved login is updated in place.
 
@@ -1011,7 +1011,7 @@ Patterns worth knowing:
 - **Options come only from values present in your own items**, with counts, sorted alphabetically.
 - Matching is **case-insensitive** (`?bank=chase` works). Selections within a group are OR'd; groups are AND'd.
 - `sub` (`{ key, getValue(item) }`, used only by Home) adds narrower options under each option, shown once that option is selected, e.g. `/?show=Expenses&type=Loans`. Each selected option is narrowed separately, so `?show=Expenses&show=Payments&type=Loans` is loans plus all payments. Sub-values do nothing unless their option is selected, and unselecting the option removes them from the URL.
-- It returns `{ groups, toggle, clear, matches, activeCount }`, which [FilterMenu](src/components/ui/FilterMenu.jsx) renders as a checkbox menu with a count badge and a "Clear filters" button.
+- It returns `{ groups, toggle, clear, matches, activeCount }`, which [FilterMenu](src/components/ui/FilterMenu.jsx) renders as a checkbox menu with a count badge and a "Clear Filters" button.
 
 Search (`matchesSearch` in formUtils) joins the given fields and does a case-insensitive substring match. An empty query matches everything.
 
@@ -1039,7 +1039,7 @@ Everything coming up, soonest first. It fetches every category with dates, plus 
 | `credit-score-reminder` set | Reminder: "Enter your FICO score" (gauge icon, links to Credit Cards) | `nextScoreReminder()`: the next first or last day of a month (today included) **whose score hasn't been entered yet**, so entering this month's score early moves it to next month | — |
 | Always | Tax Day: "File your *<year before>* taxes" (file icon, links to [Taxes](#taxes-taxes)) | `nextTaxDay()` in [taxInfo.js](src/lib/taxInfo.js): April 15, moved to the next weekday when it falls on a weekend (`taxDay(year)`), this year's until it passes (today included), then next year's. Federal holidays such as D.C.'s Emancipation Day aren't accounted for | — |
 
-Items with no computable date are dropped. The list is sorted by days until the payment, and each row links to its category page. The pill reads "today", "tomorrow" or "in N days", and is **accent-colored when ≤ 3 days away**. "Today" counts as upcoming.
+Items with no computable date are dropped. The list is sorted by days until the payment, and each row links to its category page. The pill reads "Today", "Tomorrow" or "In N days", and is **accent-colored when ≤ 3 days away**. "Today" counts as upcoming.
 
 A row with an `icon` (a component, used by the reminders) draws it in a neutral logo tile instead of an `image`.
 
@@ -1177,7 +1177,7 @@ The yearly income in the reasons is `yearlyIncome()`: `paidInMonth()` summed ove
 
 [src/app/fire/page.js](src/app/fire/page.js), in the nav bar right of Budgeting **once the profile turns it on** from the [Profile page](#profile-profile) (`fire.status` in `user-info`, off by default; the client reads it as `profile.showFire`). While it's off, `FirePage` renders only the title and a message linking to the Profile page, and `FireFlowchart` (everything below) isn't mounted, so nothing is fetched. A rebuild of version 4.3 of the r/financialindependence FIRE flow chart (by u/happyasianpanda, last updated 2023-10-02; the original is an image, linked from the page). The chart itself is static; the only thing it loads and saves is which boxes the user has marked done.
 
-- Header ("Where to put each dollar next…"), then a card crediting the source, with its notes, a warning that its dollar figures are 2023's, and an **Original chart** link. Then a row of chips linking to each section (`#<section id>`).
+- Header ("Where to put each dollar next…"), then a card crediting the source, with its notes, a warning that its dollar figures are 2023's, and an **Original Chart** link. Then a row of chips linking to each section (`#<section id>`).
 - One `.card` per section (Section 0–6), with a 4px top border in the original's color for that section (`SECTION_COLORS`: muted, then `--series-8` red, `--series-2` orange, `--series-7` purple, `--series-3` green, `--series-1` blue, red again). Sections are joined by arrows.
 - **Everything the chart says is in [src/data/fireFlowchart.json](src/data/fireFlowchart.json)**: `source` (credit, dates, `figuresYear`, the image URL, notes) and `sections: [{ id, title, flow }]`. A `flow` is a list of blocks, drawn top to bottom with an arrow into each one after the first:
   - Every block has an **`id`**, unique across the chart. Progress is saved by id, so **never change or reuse an id**: renaming one silently un-marks that box for everyone.
@@ -1216,7 +1216,7 @@ The title is "*<Current month>* Budgeting". It loads `user-info` and `getMonthly
 - **Income Streams** and **Additional Expenses** cards, stacked with Income Streams on top. Income streams are added, edited and deleted through [AddIncomeStreamModal](src/components/modals/AddIncomeStreamModal.jsx). The Add button is in the card's top right corner, and the monthly total is below the streams, on the right (hidden when there are none). Each stream is a bordered row (same `--border-strong` as `.field`, no picture) showing only its name and what it pays this month after any 401K contribution. Clicking it expands it (`IncomeStreamRow`) to show the Edit button, its type, frequency (or "No set schedule"), next paycheck, paycheck or monthly estimate, 401K contribution and employer match this month (if it has a contribution), and how it's paid: a direct deposit's bank account in a `PaymentMethodCard`, otherwise a plain row with the payment type. The pause button before Edit saves the stream with `paused: true` right away (`toggleStreamPaused`), as on [Subscriptions](#subscriptions-expensessubscriptions): the row stays in place but turns grey and dashed with a "Paused" tag, still shows what it would pay, hides its next paycheck, and has a **Resume** button once expanded. Paused streams are left out of the total and the chart's income. Additional expenses are `name + $amount` rows added, removed and edited inline: the pencil turns a row into inputs, where Enter or the check saves and Escape or the X cancels. A row needs a name and an amount above 0, the same as adding one. Changes save immediately, **optimistically**, and roll back with a "Couldn't save" toast on failure.
 - **From Your Accounts**: this month's per-item costs, grouped by Subscriptions, Loans, Insurance, Investments, Utilities and Annual Fees, each with a link to its page. A category only appears if it has at least one item costing something this month, and the whole card is hidden when none do.
 - **Donut chart** (hand-rolled SVG, `Donut` component) plus legend and stat tiles (Income, Spending, Net Cash Flow, which is green when positive and red and negative when spending is more than income).
-- **Opening a category on the chart.** The account categories (Subscriptions, Loans, Insurance, Investments, Utilities, Annual Fees) are `drillable`: clicking their slice, or their legend row (a button with a › chevron), sets `openCategory`. The ring then shows that category's items from `getMonthlyExpenses()` as shares of the category total, in list order; the tiles become **Total**, **Items** and **Share of Income** (or Spending); the center shows the category total and its share of income, or the hovered item and its share of the category. A header row above has **← All spending** (back to the full budget), the category's swatch and name, and a ↗ link to its page. Additional expenses and Net Cash Flow are single amounts, so they don't open. Items take `ITEM_COLORS` (the categories' colors, then `ADDITIONAL_COLORS`, the same order as the full chart), so neighbors stay distinguishable. Switching views fades the chart in again (keyed wrapper) and clears the hover.
+- **Opening a category on the chart.** The account categories (Subscriptions, Loans, Insurance, Investments, Utilities, Annual Fees) are `drillable`: clicking their slice, or their legend row (a button with a › chevron), sets `openCategory`. The ring then shows that category's items from `getMonthlyExpenses()` as shares of the category total, in list order; the tiles become **Total**, **Items** and **Share of Income** (or Spending); the center shows the category total and its share of income, or the hovered item and its share of the category. A header row above has **← All Spending** (back to the full budget), the category's swatch and name, and a ↗ link to its page. Additional expenses and Net Cash Flow are single amounts, so they don't open. Items take `ITEM_COLORS` (the categories' colors, then `ADDITIONAL_COLORS`, the same order as the full chart), so neighbors stay distinguishable. Switching views fades the chart in again (keyed wrapper) and clears the hover.
 
 Calculation:
 
@@ -1245,7 +1245,7 @@ All date math uses **local time at midnight** (`startOfToday()`), so time zones 
 | `addBusinessDays(date, n)` | `date` moved forward `n` Mon–Fri days, so the result is always a weekday. Holidays aren't skipped |
 | `nextBusinessDaysAfter(day, n)` | Next date, today included, that is `n` business days after a monthly `day`; checks last month's `day` too, since counting from it can still land on today or later |
 | `nextInterestDate("first"\|"last")` | Next 1st of the month, or next last day of the month |
-| `daysUntil(date)` / `formatDaysUntil(n)` | Whole days from today / "today", "tomorrow", "in N days" |
+| `daysUntil(date)` / `formatDaysUntil(n)` | Whole days from today / "Today", "Tomorrow", "In N days" |
 | `expiryStatus(m, y)` | `"expired"`, `"soon"` (≤ 60 days left) or `null`. A card is valid **through the end of** its expiry month |
 | `accountAgeInMonths`, `formatMonthsAge`, `formatAccountAge` | Card age |
 | `dueDates` | Days 1–**28** only, so every month has every option |
@@ -1350,13 +1350,13 @@ Placeholders are generated from the type: "Select a bank", "Search loan provider
 | `InfoCard` | Logo tile, title, subtitle (or "—"; left out when it's the same as the title), chips (strings, or `{label, tone:"danger"}`), optional key `stat` `{label, value, caption, lines}` shown in the header and again in the expanded body, where optional `lines` (`[{label, value}]`, the figures that add up to it) sit above it with a total line between, **Open** link (`target=_blank`, `noopener`; `linkHref()` adds `https://` when it was typed without one), Edit pencil (with `action`, only while expanded), chevron. Clicking the header toggles it. The collapsed body is `inert`. If no detail rows render, CSS shows "No other details". `nested` makes it a compact borderless row for inside another card (used by loan groups), with an icon-only Open link. `muted` greys the card out (`data-muted`), and `action` is an extra button before Edit; both are used by subscriptions, for pausing |
 | `Modal` | Backdrop + panel; X, backdrop click and **Escape** close it. Without `onClose` there's no X and neither backdrop nor Escape closes it (used by `NamePromptModal`). A module-level **stack** makes Escape close only the innermost modal. Locks body scroll while open. `wide` makes the panel `max-w-3xl` instead of `max-w-md` |
 | `PauseButton` | The Pause icon (with a tooltip), or a green **Resume** button when `paused`. Used by subscription cards and income stream rows |
-| `PageHeader` | Title, non-empty stats, optional `description`, optional `actions` (extra buttons placed before the rest, e.g. Loans' New Group), Rearrange + Add buttons (each only when its handler is passed), search + filter row (only when `searchable`, which defaults to count > 0; Subscriptions passes it because its count leaves out paused ones; `searchPlaceholder` defaults to "Search *title*..."), then "N total" below that row: `shownCount`, how many items match the search and filters (`count` stays the full number, so the search row doesn't vanish when nothing matches), with the same `3` spacing above it, below it and between cards |
+| `PageHeader` | A title row at least as tall as a button (so every title sits at the same height) with the buttons on its right, then a full-width line of non-empty stats and the optional `description`. Optional `actions` (extra buttons placed before the rest, e.g. Loans' New Group), Rearrange + Add buttons (each only when its handler is passed), search + filter row (only when `searchable`, which defaults to count > 0; Subscriptions passes it because its count leaves out paused ones; `searchPlaceholder` defaults to "Search *title*..."), then "N total" below that row: `shownCount`, how many items match the search and filters (`count` stays the full number, so the search row doesn't vanish when nothing matches), with the same `3` spacing above it, below it and between cards |
 | `FormActions` | Form footer: Delete (when `isEditing` and `onDelete` is passed) + primary "Add" / "Save Changes"; optional `disabled` and a `hint` under them |
 | `AffixInput` | A `.field` input with `prefix` (e.g. `$`) or `suffix` (e.g. `%`) drawn inside it. `$` inputs get the placeholder `0.00` and `%` ones `0` unless given another; other props go to the `<input>`, `className` to the wrapper |
 | `NotesField` | The Notes textarea `form-section` at the bottom of a form |
 | `FilterMenu` | Renders `useUrlFilters` groups, with an option's `sub` options indented under it once it's selected |
 | `SearchInput` / `NoMatches` | Escape or X clears; "No matches for “…”." or "No matches for these filters." |
-| `EmptyState` | "No *noun* yet." + "Add your first" (only with `onAdd`), or `children` as the message (Home, Password Manager) |
+| `EmptyState` | "No *noun* yet." + "Add Your First" (only with `onAdd`), or `children` as the message (Home, Password Manager) |
 | `DetailSection` / `NotesSection` | Titled block; notes keep line breaks |
 | `OtherExpensesTable` | The table on the Other Expenses page, the only category not shown as `InfoCard`s. Lives in `components/info/` |
 | `ImageUploadButton` | Square tile showing the current logo, with a hover tooltip |
@@ -1391,7 +1391,7 @@ Everything is in [globals.css](src/app/globals.css): design tokens, then a `@lay
 | Forms | `.switch` with a `.switch-thumb` inside (a `role="switch"` button, styled by `aria-checked`), `.field` (inputs, selects, textareas, and dropdown triggers; `select.field` hides the browser arrow and draws `--select-chevron` so it matches the custom dropdowns), `.field-label` (small uppercase), `.field-error`, `.field-hint`, `.form-section` (top border, used for groups like "Debit Card Info" and "Notes") |
 | Surfaces | `.pill` (a status at the right of a row, colored by its user), `.empty-note` (dashed message in an empty card section; a whole empty page uses `EmptyState`), `.card` (with a `rise-in` entry animation), `.logo-tile` (40×40), `.upload-tile`, `.drop-zone`, `.chip`, `.chip-danger`, `.tooltip` (shown on `.group:hover`) |
 | Overlays | `.modal-backdrop`, `.modal-panel`, `.dropdown-panel`, `.dropdown-item`, `.toast` |
-| Cards | `.card[data-muted="true"]` (greyed out, dashed border; a `.link-btn` with `.card-action` keeps its color), `.card-actions` (the header buttons shown while expanded), `.expand` (grid-rows 0fr→1fr animation via `data-open`), `.detail-row`, `.detail-label`, `.key-stat*`, `.copyable`, `.card-body:empty::before` |
+| Cards | `.card[data-muted="true"]` (greyed out, dashed border; a `.link-btn` with `.card-action` keeps its color), `.card-actions` (the header buttons shown while expanded), `.expand` (grid-rows 0fr→1fr animation via `data-open`), `.detail-row`, `.login-row`, `.detail-label`, `.detail-section` (`DetailSection`; its spacing depends on what comes before it), `.detail-list` (a `<ul>` in one), `.key-stat*`, `.copyable`, `.card-body:empty::before` |
 
 Design rules stated in the CSS comments:
 - **Accent color marks data in only one place**: the key stat on a card. The exception is the FIRE Flowchart, where it marks the boxes the user has done.
@@ -1453,7 +1453,7 @@ Things that surprise people, collected in one place. Some are deliberate trade-o
 
 **UI behavior**
 - Pages fetch once on mount. After Import, the app reloads the page to pick up the new data. Switching profiles doesn't need a reload: `ProfileGate` remounts the page.
-- After "Update password everywhere", only the **current page's** items refresh in place.
+- After "Update Password Everywhere", only the **current page's** items refresh in place.
 - The `bank-account` and `payment-method` dropdowns fetch independently per instance; a form with several recurring investments makes several requests.
 - Saved logins aren't cleaned up when items change username or platform or are deleted.
 
@@ -1523,6 +1523,7 @@ Add it to `optionsByType` for platform lists, to `typesByType` for simple type l
 - **Comments explain *why* or describe a data shape**, in plain sentences, above the function or constant. Match that density; don't narrate obvious code.
 - **Use semantic CSS classes** (`.btn`, `.field`, `.card`, …) and tokens (`var(--…)`) rather than raw colors, so dark mode keeps working.
 - **Laptop and desktop only.** Don't add phone layouts, screen-size breakpoints (`sm:`, `md:`) or touch handling. FIRE's container queries stay: they're for questions nested in narrow branches, not small screens.
-- **Page layout**: section cards (Budgeting, Taxes, Profile, FIRE) use `p-5`, `gap-6` between them and an `h2` in `font-semibold`; lists of items use `p-4` cards with `gap-3`. Labels are in Title Case, and empty messages read "No … yet."
+- **Page layout**: section cards (Budgeting, Taxes, Profile, FIRE) use `p-5`, `gap-6` between them and an `h2` in `font-semibold`; lists of items use `p-4` cards with `gap-3`. Filled boxes inside a card (key stat, payment method, stat tiles) are `rounded-xl`; bordered rows are `rounded-lg`. Labels and buttons are in Title Case, statuses and hints in sentence case, and empty messages read "No … yet."
+- **Forms**: `gap-4` between fields and between two side by side, `gap-1` between a label and its field, and `text-sm` for radio labels. A hint that's a full sentence ends in a period; a fragment or a `.field-error` doesn't. Search placeholders end in "…", not "...".
 - **User-visible feedback goes through toasts**; destructive actions go through `window.confirm`.
 - **Before using a Next.js API, check the bundled docs** in `node_modules/next/dist/docs/` (see [AGENTS.md](AGENTS.md)).

@@ -113,6 +113,11 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* The browser draws these itself, in blue unless told otherwise */
+input[type="radio"], input[type="checkbox"] {
+  accent-color: var(--accent);
+}
+
 ::selection {
   background: var(--ring);
 }
@@ -288,7 +293,7 @@ body {
     border: 1px solid var(--border);
   }
 
-  /* A status at the right of a row or section, like "in 3 days", "Needed" or "All done"; colored by whoever uses it */
+  /* A status at the right of a row or section, like "In 3 days", "Needed" or "All done"; colored by whoever uses it */
   .pill { @apply inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-xs font-medium; }
 
   /* The message in a card section with nothing in it yet. A whole page with nothing uses EmptyState. */
@@ -375,13 +380,25 @@ body {
     @apply flex justify-between items-center gap-4 text-sm py-1.5;
   }
   .detail-label { color: var(--muted); }
+  /* The username and password, side by side */
+  .login-row { @apply flex gap-4; }
+
+  /* A titled part of a card's details, like Payment Method or Notes. Rows have padding of their own, so a section gets
+     less margin after one, and a little when it comes first, where a row would have some. */
+  .detail-section { @apply mt-4; }
+  .detail-section:first-child { @apply mt-0; }
+  .card-body > .detail-section:first-child { @apply pt-1.5; }
+  :is(.detail-row, .login-row) + .detail-section,
+  .detail-section:has(> :is(.detail-row, .detail-list):last-child) + .detail-section { @apply mt-2.5; }
+  /* A section's list, like disbursements, whose items are padded like rows */
+  .detail-list { @apply flex flex-col; }
 
   /* The one figure that matters most on a card; the only place accent color marks data */
   .key-stat { @apply shrink-0 text-right leading-tight; }
   .key-stat-value { @apply font-semibold tabular-nums; color: var(--accent); }
   .key-stat-label { @apply text-xs; color: var(--muted); }
   .key-stat-box {
-    @apply rounded-lg px-3 py-2.5 mb-2;
+    @apply rounded-xl px-3 py-2.5 mb-2;
     background: var(--accent-soft);
     color: var(--accent);
   }
@@ -394,7 +411,7 @@ body {
   .key-stat-line { @apply flex items-center justify-between gap-4 text-sm; }
 
   .card-body:empty::before {
-    @apply block text-sm;
+    @apply block py-1.5 text-sm;
     content: "No other details";
     color: var(--muted);
   }

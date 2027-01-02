@@ -80,7 +80,7 @@ function DisbursementsSection({ disbursements }) {
 
     return (
         <DetailSection title="Disbursements">
-            <ul>
+            <ul className="detail-list">
                 {entered.map((disbursement) => {
                     const date = parseDateString(disbursement.date);
                     return (
@@ -101,7 +101,7 @@ function DisbursementsSection({ disbursements }) {
 function AmountsSection({ title, rows }) {
     return (
         <DetailSection title={title}>
-            <ul>
+            <ul className="detail-list">
                 {rows.map((row) => (
                     <li
                         key={row.id}

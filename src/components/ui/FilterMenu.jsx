@@ -75,7 +75,7 @@ function FilterMenu({ filters }) {
                 <div className="dropdown-panel right-0 w-64 max-h-96 overflow-y-auto">
                     {groups.map((group, index) => (
                         <div key={group.key} className={`py-1.5 ${index > 0 ? "border-t border-[var(--border)]" : ""}`}>
-                            <div className="field-label px-3 pt-1 pb-1">{group.label}</div>
+                            <div className="field-label px-3 py-1">{group.label}</div>
                             {group.options.length === 0 && (
                                 <div className="px-3 py-1.5 text-sm text-muted">Nothing to filter by yet</div>
                             )}
@@ -101,7 +101,7 @@ function FilterMenu({ filters }) {
                     {activeCount > 0 && (
                         <div className="border-t border-[var(--border)] p-1.5">
                             <button type="button" onClick={clear} className="btn btn-secondary w-full justify-center">
-                                Clear filters
+                                Clear Filters
                             </button>
                         </div>
                     )}

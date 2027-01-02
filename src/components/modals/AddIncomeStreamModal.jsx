@@ -181,7 +181,7 @@ function AddIncomeStreamModal({ isOpen, onClose, initialData, onSave, onDelete }
                 <div className="flex flex-col gap-1">
                     <span className="field-label">Amount</span>
                     <div className="flex gap-4">
-                        <label className="flex items-center gap-2">
+                        <label className="flex items-center gap-2 text-sm">
                             <input
                                 type="radio"
                                 name="amountType"
@@ -190,7 +190,7 @@ function AddIncomeStreamModal({ isOpen, onClose, initialData, onSave, onDelete }
                             />
                             Fixed paycheck
                         </label>
-                        <label className="flex items-center gap-2">
+                        <label className="flex items-center gap-2 text-sm">
                             <input
                                 type="radio"
                                 name="amountType"

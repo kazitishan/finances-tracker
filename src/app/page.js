@@ -213,7 +213,7 @@ function Home() {
         shownCount={filteredPayments.length}
         search={search}
         onSearchChange={setSearch}
-        searchPlaceholder="Search..."
+        searchPlaceholder="Search…"
         filters={filters}
       />
 

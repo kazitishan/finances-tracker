@@ -136,7 +136,7 @@ function LoginFields({ platform, username, password, onUsernameChange, onPasswor
                     onSelect={applyLogin}
                 />
             )}
-            <div className="flex gap-2">
+            <div className="flex gap-4">
                 <label className="flex flex-col gap-1 flex-1 min-w-0">
                     <span className="field-label">Username</span>
                     <input

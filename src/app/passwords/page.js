@@ -80,7 +80,7 @@ function Passwords() {
         description="Editing a login updates every item that uses it."
         search={search}
         onSearchChange={setSearch}
-        searchPlaceholder="Search logins..."
+        searchPlaceholder="Search logins…"
         filters={filters}
       />
 

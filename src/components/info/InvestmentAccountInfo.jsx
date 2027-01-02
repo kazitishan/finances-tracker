@@ -14,7 +14,7 @@ function RecurringInvestmentsSection({ investments, accountType, bankAccounts })
 
     return (
         <DetailSection title={`Recurring ${investmentTypeInfo(accountType).recurring ?? "Investment"}s`}>
-            <ul>
+            <ul className="detail-list">
                 {investments.map((investment) => {
                     const bankAccount = bankAccounts.find((account) => account.id === investment.bankAccount);
                     const details = [describeSchedule(investment, accountType), bankAccount && `from ${itemName("bank-accounts", bankAccount)}`];

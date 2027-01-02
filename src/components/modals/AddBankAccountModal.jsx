@@ -67,7 +67,7 @@ function AddBankAccountModal({ isOpen, onClose, itemId, initialData, onSaved, on
                 <div className="flex flex-col gap-1">
                     <span className="field-label">Type</span>
                     <div className="flex gap-4">
-                        <label className="flex items-center gap-2">
+                        <label className="flex items-center gap-2 text-sm">
                             <input
                                 type="radio"
                                 name="type"
@@ -76,7 +76,7 @@ function AddBankAccountModal({ isOpen, onClose, itemId, initialData, onSaved, on
                             />
                             Checking
                         </label>
-                        <label className="flex items-center gap-2">
+                        <label className="flex items-center gap-2 text-sm">
                             <input
                                 type="radio"
                                 name="type"

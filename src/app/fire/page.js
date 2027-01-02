@@ -307,7 +307,7 @@ function FireFlowchart() {
           Click a box to mark it done (it turns green), and again to undo it.
         </p>
         <a href={source.image} target="_blank" rel="noopener noreferrer" className="link-btn mt-3">
-          Original chart
+          Original Chart
           <ArrowUpRightIcon size={12} />
         </a>
       </div>
@@ -343,7 +343,7 @@ function FireFlowchart() {
               <div className="mb-4 flex items-start justify-between gap-4">
                 <div>
                   <div className="field-label">Section {index}</div>
-                  <h2 id={`${section.id}-title`} className="text-lg font-semibold tracking-tight">{section.title}</h2>
+                  <h2 id={`${section.id}-title`} className="font-semibold">{section.title}</h2>
                 </div>
                 {done && <SectionProgress count={countDone(sectionIds[index])} total={sectionIds[index].length} />}
               </div>
@@ -366,5 +366,5 @@ function SectionProgress({ count, total }) {
       </span>
     );
   }
-  return <span className="shrink-0 pt-1 text-xs text-muted tabular-nums">{count} of {total} done</span>;
+  return <span className="shrink-0 text-sm text-muted tabular-nums">{count} of {total} done</span>;
 }

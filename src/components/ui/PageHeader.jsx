@@ -15,7 +15,7 @@ function PageHeader({
     description,
     search,
     onSearchChange,
-    searchPlaceholder = `Search ${title.toLowerCase()}...`,
+    searchPlaceholder = `Search ${title.toLowerCase()}…`,
     filters,
     actions,
     onRearrange,
@@ -27,22 +27,11 @@ function PageHeader({
     return (
         // With a count, the gap below it matches the gap above it and the gap between cards.
         <div className={hasCount ? "mb-3" : "mb-6"}>
-            <div className="flex items-end justify-between gap-4 flex-wrap">
-                <div>
-                    <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-                    {(visibleStats.length > 0 || description) && (
-                        <div className="flex items-center gap-x-4 gap-y-1 flex-wrap mt-1 text-sm text-muted">
-                            {visibleStats.map((stat) => (
-                                <span key={stat.label}>
-                                    {stat.label}: <span className="font-medium text-foreground">{stat.value}</span>
-                                </span>
-                            ))}
-                            {description && <span>{description}</span>}
-                        </div>
-                    )}
-                </div>
+            {/* As tall as its buttons even without any, so the title sits at the same height on every page. */}
+            <div className="flex min-h-9.5 items-center justify-between gap-4">
+                <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
                 {(actions || onRearrange || onAdd) && (
-                    <div className="flex gap-2">
+                    <div className="flex shrink-0 gap-2">
                         {actions}
                         {onRearrange && (
                             <button type="button" onClick={onRearrange} className="btn btn-secondary">
@@ -59,6 +48,16 @@ function PageHeader({
                     </div>
                 )}
             </div>
+            {(visibleStats.length > 0 || description) && (
+                <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
+                    {visibleStats.map((stat) => (
+                        <span key={stat.label}>
+                            {stat.label}: <span className="font-medium text-foreground">{stat.value}</span>
+                        </span>
+                    ))}
+                    {description && <span>{description}</span>}
+                </div>
+            )}
             {onSearchChange && searchable && (
                 <div className="mt-4 flex gap-2">
                     <SearchInput
